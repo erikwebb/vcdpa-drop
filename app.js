@@ -1940,12 +1940,36 @@
       updateLivePreview();
     });
 
-    $("copy-llm-prompt-btn").addEventListener("click", () => {
-      copyText(LLM_CONVERSION_PROMPT, "LLM conversion prompt copied — redact PII before pasting your report.");
-    });
+    function getLlmPromptText() {
+      return Array.isArray(LLM_CONVERSION_PROMPT)
+        ? LLM_CONVERSION_PROMPT.join("\n")
+        : String(LLM_CONVERSION_PROMPT);
+    }
 
-    $("empty-copy-prompt-btn").addEventListener("click", () => {
-      copyText(LLM_CONVERSION_PROMPT, "LLM conversion prompt copied — redact PII before pasting your report.");
+    function openLlmPromptModal() {
+      $("llm-prompt-textarea").value = getLlmPromptText();
+      $("llm-prompt-modal").classList.remove("hidden");
+      $("llm-prompt-textarea").focus();
+    }
+
+    function closeLlmPromptModal() {
+      $("llm-prompt-modal").classList.add("hidden");
+    }
+
+    $("copy-llm-prompt-btn").addEventListener("click", openLlmPromptModal);
+    $("empty-copy-prompt-btn").addEventListener("click", openLlmPromptModal);
+    $("hero-copy-prompt-btn").addEventListener("click", openLlmPromptModal);
+
+    $("llm-prompt-modal-close-btn").addEventListener("click", closeLlmPromptModal);
+    $("llm-prompt-modal-backdrop").addEventListener("click", closeLlmPromptModal);
+    $("llm-prompt-modal-cancel-btn").addEventListener("click", closeLlmPromptModal);
+    $("llm-prompt-modal-copy-btn").addEventListener("click", () => {
+      const promptText = $("llm-prompt-textarea").value || getLlmPromptText();
+      copyText(promptText, "LLM conversion prompt copied — redact PII before pasting your report.");
+      const copyBtn = $("llm-prompt-modal-copy-btn");
+      const origText = copyBtn.textContent;
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = origText; }, 1500);
     });
 
     $("empty-load-demo-btn").addEventListener("click", loadDemoBrokers);
@@ -1976,9 +2000,6 @@
       );
     });
     $("hero-load-demo-btn").addEventListener("click", loadDemoBrokers);
-    $("hero-copy-prompt-btn").addEventListener("click", () => {
-      copyText(LLM_CONVERSION_PROMPT, "LLM conversion prompt copied — redact PII before pasting your report.");
-    });
     $("hero-start-tour-btn").addEventListener("click", () => startTour(0));
 
     $("paste-import-btn").addEventListener("click", async () => {
@@ -2304,7 +2325,7 @@
     },
     {
       title: "Download Vetted Lists or Convert an Exposure Scan",
-      body: "Grab the official CA CPPA Data Broker Registry CSV (recommended primary seed), optional community JSON directories, or run a free exposure scan (e.g. Mozilla Monitor, Kanary, Optery) and click 'Copy LLM Prompt' to convert it into drop-in JSON.",
+      body: "Grab the official CA CPPA Data Broker Registry CSV (recommended primary seed), optional community JSON directories, or run a free exposure scan (e.g. Mozilla Monitor, Kanary, Optery) and click 'Preview LLM Prompt' to convert it into drop-in JSON.",
       tip: "Skip DOB during scans and redact your personal info before pasting into any external LLM.",
       view: "generator",
       getTarget: () => document.querySelector(".hero-guide-card"),
@@ -2329,7 +2350,7 @@
     {
       title: "Seed Brokers or Import an Exposure Scan",
       body: "Instead of blasting 500+ brokers blindly, start with a vetted CA CPPA CSV export or a free exposure scan (such as Mozilla Monitor, Kanary, or Optery Basic) so you only contact brokers that actually hold your data.",
-      tip: "Skip DOB during scans and redact your personal info before pasting the report into an LLM using 'Copy LLM Prompt'.",
+      tip: "Skip DOB during scans and redact your personal info before pasting the report into an LLM using 'Preview LLM Prompt'.",
       view: "generator",
       getTarget: () => document.querySelector("#import-details"),
       prepare: () => { $("import-details").open = true; },
@@ -2772,6 +2793,10 @@
     positionTourPopover(step && typeof step.getTarget === "function" ? step.getTarget() : null);
   }, { passive: true });
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("llm-prompt-modal").classList.contains("hidden")) {
+      closeLlmPromptModal();
+      return;
+    }
     if (e.key === "Escape" && !$("hb638-modal").classList.contains("hidden")) {
       closeHb638Modal();
       return;

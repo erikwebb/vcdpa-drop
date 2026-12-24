@@ -2307,6 +2307,14 @@ textarea { min-height: 76px; resize: vertical; }
 .modal-head h2 { margin: 0; font-size: 1.05rem; color: var(--text-strong); }
 
 .reset-modal-card { width: min(460px, 100%); }
+.llm-prompt-modal-card { width: min(640px, 100%); }
+
+.code-font {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  white-space: pre;
+}
 
 .reset-quick-row {
   display: flex;

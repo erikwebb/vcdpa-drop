@@ -70,6 +70,15 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#hb638-banner")).toBeVisible();
     await page.click("#dismiss-hb638-banner-btn");
     await expect(page.locator("#hb638-banner")).toBeHidden();
+
+    // Verify Preview LLM Prompt popover
+    await expect(page.locator("#llm-prompt-modal")).toBeHidden();
+    await page.click("#hero-copy-prompt-btn");
+    await expect(page.locator("#llm-prompt-modal")).toBeVisible();
+    const promptContent = await page.locator("#llm-prompt-textarea").inputValue();
+    expect(promptContent).toContain("Convert the redacted data broker exposure report");
+    await page.click("#llm-prompt-modal-close-btn");
+    await expect(page.locator("#llm-prompt-modal")).toBeHidden();
   });
 
   test("additive imports, triage, parent collapse, alias modes, export toggle, and workspace tour", async ({ page }) => {
