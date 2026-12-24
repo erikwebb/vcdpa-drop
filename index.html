@@ -422,18 +422,18 @@
 
           <div class="field">
             <label for="profile-name">Full Name <span class="req-tag">Required</span></label>
-            <input type="text" id="profile-name" placeholder="Alex Rivera" autocomplete="name" />
+            <input type="text" id="profile-name" placeholder="Legal full name" autocomplete="name" required />
           </div>
 
           <div class="field">
             <label for="profile-email">Your Email Address <span class="req-tag">Required</span></label>
-            <input type="email" id="profile-email" placeholder="alex@example.com" autocomplete="email" />
+            <input type="email" id="profile-email" placeholder="Primary contact email" autocomplete="email" required />
           </div>
 
           <div class="row-3">
             <div class="field">
               <label for="profile-city">City <span class="req-tag">Required</span></label>
-              <input type="text" id="profile-city" placeholder="Richmond" />
+              <input type="text" id="profile-city" placeholder="Virginia city or county" required />
             </div>
             <div class="field">
               <label for="profile-state">
@@ -450,11 +450,11 @@
                 </span>
                 <span class="req-tag">Required</span>
               </label>
-              <input type="text" id="profile-state" maxlength="2" placeholder="VA" />
+              <input type="text" id="profile-state" maxlength="2" placeholder="VA" required />
             </div>
             <div class="field">
               <label for="profile-zip">ZIP <span class="req-tag opt">Optional</span></label>
-              <input type="text" id="profile-zip" placeholder="23219" />
+              <input type="text" id="profile-zip" placeholder="5-digit ZIP" />
             </div>
           </div>
 
@@ -592,12 +592,12 @@
               <p class="muted-xs">Adding these fields increases broker lookup accuracy, but triggers disclosure-paradox warnings because you may share new data with a broker.</p>
               <div class="field">
                 <label for="profile-street">Street Address (Optional)</label>
-                <input type="text" id="profile-street" placeholder="123 Main St" />
+                <input type="text" id="profile-street" placeholder="Street address (optional)" />
               </div>
               <div class="row-2">
                 <div class="field">
                   <label for="profile-phone">Phone (Optional)</label>
-                  <input type="text" id="profile-phone" placeholder="(804) 555-0199" />
+                  <input type="text" id="profile-phone" placeholder="Phone number (optional)" />
                 </div>
                 <div class="field">
                   <label for="profile-dob">Date of Birth (Optional)</label>
@@ -939,12 +939,12 @@
         </div>
         <div class="row-2">
           <div class="field">
-            <label for="hb638-name">Your Name</label>
-            <input type="text" id="hb638-name" placeholder="Your full name" />
+            <label for="hb638-name">Your Name <span class="req-tag">Required</span></label>
+            <input type="text" id="hb638-name" placeholder="Your full name" required />
           </div>
           <div class="field">
-            <label for="hb638-city">City &amp; ZIP</label>
-            <input type="text" id="hb638-city" placeholder="Richmond, VA 23219" />
+            <label for="hb638-city">City &amp; ZIP <span class="req-tag">Required</span></label>
+            <input type="text" id="hb638-city" placeholder="City or County, VA ZIP" required />
           </div>
         </div>
         <div class="field">

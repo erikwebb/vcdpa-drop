@@ -731,6 +731,9 @@
 
   function getDisclosureWarnings(profile, broker, senderEmail) {
     const warnings = [];
+    if (!(profile.full_name || "").trim() || !(profile.email || "").trim() || !(profile.city || "").trim()) {
+      warnings.push("Identity incomplete: enter your Full Name, Email, and Virginia City in Step 2 to generate a valid, personalized notice.");
+    }
     if (senderEmail && profile.email && senderEmail.toLowerCase() === profile.email.toLowerCase()) {
       warnings.push("Using your primary email address. Enable +alias or a custom alias domain to avoid giving a broker a new identifier.");
     }
@@ -1410,11 +1413,37 @@
     return state.requests.reduce((max, r) => Math.max(max, Number(r.id) || 0), 0) + 1;
   }
 
-  function saveCurrentToTracker(brokersToAdd) {
-    if ((state.profile.state || "VA").trim().toUpperCase() !== "VA") {
-      showToast("VCDPA applies to Virginia residents — set State to VA first.", true);
-      return;
+  function validateRequiredProfile() {
+    const name = (state.profile.full_name || "").trim();
+    const email = (state.profile.email || "").trim();
+    const city = (state.profile.city || "").trim();
+    const stateVal = (state.profile.state || "VA").trim().toUpperCase();
+
+    if (!name) {
+      showToast("Please enter your Full Name in Step 2.", true);
+      $("profile-name").focus();
+      return false;
     }
+    if (!email) {
+      showToast("Please enter your Email Address in Step 2.", true);
+      $("profile-email").focus();
+      return false;
+    }
+    if (!city) {
+      showToast("Please enter your Virginia City in Step 2.", true);
+      $("profile-city").focus();
+      return false;
+    }
+    if (stateVal !== "VA") {
+      showToast("VCDPA applies to Virginia residents — set State to VA.", true);
+      $("profile-state").focus();
+      return false;
+    }
+    return true;
+  }
+
+  function saveCurrentToTracker(brokersToAdd) {
+    if (!validateRequiredProfile()) return;
     const targets = brokersToAdd && brokersToAdd.length ? brokersToAdd : [getSelectedBroker()].filter(Boolean);
     if (!targets.length) {
       showToast("Select a broker first.", true);
@@ -2154,9 +2183,17 @@
       });
     });
 
+    $("mailto-btn").addEventListener("click", (e) => {
+      if (!validateRequiredProfile()) {
+        e.preventDefault();
+        return;
+      }
+    });
+
     $("copy-btn").addEventListener("click", async () => {
       const bundle = getCurrentPreviewBundle();
       if (!bundle) return;
+      if (!validateRequiredProfile()) return;
       const text = state.noticeMode === "ag_packet" ? bundle.previewText : `Subject: ${bundle.subject}\n\n${bundle.body}`;
       const ok = await copyText(text, "Notice copied to clipboard.");
       if (ok) {
@@ -2168,6 +2205,7 @@
     $("download-btn").addEventListener("click", () => {
       const bundle = getCurrentPreviewBundle();
       if (!bundle) return;
+      if (!validateRequiredProfile()) return;
       if (state.exportFormat === "md") {
         triggerDownload(`va-ag-complaint-${bundle.broker.slug}.md`, bundle.packet.md, "text/markdown");
       } else if (state.exportFormat === "json") {
@@ -2736,7 +2774,25 @@
   });
   $("hb638-to").addEventListener("input", syncHb638Mailto);
   $("hb638-subject").addEventListener("input", syncHb638Mailto);
+  function validateHb638() {
+    if (!($("hb638-name").value || "").trim()) {
+      showToast("Please enter your name.", true);
+      $("hb638-name").focus();
+      return false;
+    }
+    if (!($("hb638-city").value || "").trim()) {
+      showToast("Please enter your city/locality.", true);
+      $("hb638-city").focus();
+      return false;
+    }
+    return true;
+  }
+
+  $("hb638-mailto-btn").addEventListener("click", (e) => {
+    if (!validateHb638()) e.preventDefault();
+  });
   $("hb638-copy-btn").addEventListener("click", () => {
+    if (!validateHb638()) return;
     copyText(`Subject: ${$("hb638-subject").value}\n\n${$("hb638-body").value}`, "Legislator email copied to clipboard.");
   });
 
