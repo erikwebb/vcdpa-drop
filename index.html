@@ -219,34 +219,46 @@
         <div class="card hero-guide-card">
           <div class="card-step-head">
             <span class="step-badge">↓</span>
-            <h2>Get a Broker List (Free Sources)</h2>
+            <h2>
+              Get a Broker List (Free Sources)
+              <span class="tooltip-wrap" tabindex="0" role="img" aria-label="Comparison of free broker list sources">
+                <span class="help-dot">?</span>
+                <span class="tooltip-bubble tooltip-bubble-below" role="tooltip">
+                  <strong>Source Comparison (Pros &amp; Cons):</strong><br />
+                  • <strong>markramm (Multi-State JSON):</strong> Best email coverage. Combines California + Vermont registries with community-verified privacy intake emails.<br />
+                  • <strong>CA CPPA (Official CSV):</strong> Direct 1-click official government download from cppa.ca.gov. Covers ~90% of national brokers.<br />
+                  • <strong>Optery (Directory JSON):</strong> 500+ brokers with detailed opt-out portals and category mapping.<br />
+                  • <strong>Exposure Scans (Kanary/Optery):</strong> Solves the disclosure paradox by only emailing brokers confirmed to hold your data.
+                </span>
+              </span>
+            </h2>
           </div>
 
           <div class="source-list">
-            <a class="source-card source-primary" href="https://cppa.ca.gov/data_broker_registry/" target="_blank" rel="noopener noreferrer">
+            <a class="source-card source-primary" href="https://github.com/markramm/data-broker-registry" target="_blank" rel="noopener noreferrer">
+              <div class="source-card-top">
+                <strong>markramm Data Broker Registry</strong>
+                <span class="badge badge-emerald">Multi-State JSON • Best Email Coverage</span>
+              </div>
+              <p class="source-card-desc">Multi-state aggregation (California CPPA + Vermont SOS) with verified privacy emails and intake tiers (<code>data/brokers.json</code>).</p>
+              <span class="source-card-cta">Open on GitHub ↗</span>
+            </a>
+
+            <a class="source-card" href="https://cppa.ca.gov/data_broker_registry/" target="_blank" rel="noopener noreferrer">
               <div class="source-card-top">
                 <strong>CA CPPA Data Broker Registry</strong>
-                <span class="badge badge-blue">Official CSV</span>
+                <span class="badge badge-blue">Official State CSV • 1-Click</span>
               </div>
-              <p class="source-card-desc">Primary vetted seed: official California registry export (click <em>Export</em> / CSV on page, then drop it here).</p>
+              <p class="source-card-desc">Official California state registry export from cppa.ca.gov. Clean 1-click download covering ~90% of national data brokers.</p>
               <span class="source-card-cta">Download from cppa.ca.gov ↗</span>
             </a>
 
             <a class="source-card" href="https://github.com/optery/optery-data-brokers-directory" target="_blank" rel="noopener noreferrer">
               <div class="source-card-top">
                 <strong>Optery Data Brokers Directory</strong>
-                <span class="badge">JSON • NC</span>
+                <span class="badge">Community JSON</span>
               </div>
               <p class="source-card-desc">Consumer people-search sites &amp; direct opt-out URLs (<code>data/data-brokers.json</code>, CC BY-NC-SA 4.0).</p>
-              <span class="source-card-cta">Open on GitHub ↗</span>
-            </a>
-
-            <a class="source-card" href="https://github.com/markramm/data-broker-registry" target="_blank" rel="noopener noreferrer">
-              <div class="source-card-top">
-                <strong>markramm Data Broker Registry</strong>
-                <span class="badge">JSON • NC</span>
-              </div>
-              <p class="source-card-desc">Compiled privacy emails &amp; automation tiers (<code>data/brokers.json</code>, CC BY-NC-SA 4.0).</p>
               <span class="source-card-cta">Open on GitHub ↗</span>
             </a>
           </div>
@@ -359,10 +371,21 @@
             </summary>
             <div class="accordion-body">
               <div class="source-pills-row">
-                <span class="source-pills-label">Download:</span>
+                <span class="source-pills-label">
+                  Download:
+                  <span class="tooltip-wrap" tabindex="0" role="img" aria-label="Compare download sources">
+                    <span class="help-dot">?</span>
+                    <span class="tooltip-bubble tooltip-bubble-below" role="tooltip">
+                      <strong>Source Comparison:</strong><br />
+                      • <strong>markramm JSON:</strong> Multi-state (CA + VT). Best email coverage for direct sending.<br />
+                      • <strong>CA CPPA CSV:</strong> Official state government download from cppa.ca.gov.<br />
+                      • <strong>Optery JSON:</strong> Broad consumer directory and opt-out portal URLs.
+                    </span>
+                  </span>
+                </span>
+                <a class="source-pill" href="https://github.com/markramm/data-broker-registry" target="_blank" rel="noopener noreferrer">markramm JSON (Multi-State) ↗</a>
                 <a class="source-pill" href="https://cppa.ca.gov/data_broker_registry/" target="_blank" rel="noopener noreferrer">CA CPPA CSV ↗</a>
                 <a class="source-pill" href="https://github.com/optery/optery-data-brokers-directory" target="_blank" rel="noopener noreferrer">Optery JSON ↗</a>
-                <a class="source-pill" href="https://github.com/markramm/data-broker-registry" target="_blank" rel="noopener noreferrer">markramm JSON ↗</a>
               </div>
 
               <div class="tip-box">
