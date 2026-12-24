@@ -435,6 +435,38 @@ code {
   font-size: 0.78rem;
 }
 
+.comparison-callout {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.95rem;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--blue-200);
+  border-left: 3px solid var(--blue-600);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.comparison-callout-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.comparison-callout-head svg {
+  color: var(--blue-600);
+  flex-shrink: 0;
+}
+
+.comparison-callout strong { color: var(--text-strong); }
+
+.comparison-callout ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
 .export-hint {
   margin: 0.5rem 0 0.85rem;
   padding: 0.48rem 0.68rem;
