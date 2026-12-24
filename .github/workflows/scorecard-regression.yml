@@ -1,0 +1,26 @@
+name: Nightly Scorecard Regression Check
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-score:
+    name: Verify OpenSSF Scorecard >= baseline
+    runs-on: ubuntu-latest
+    env:
+      MIN_SCORE: "6.4"
+    steps:
+      - name: Check Scorecard API
+        run: |
+          SCORE=$(curl -sf "https://api.scorecard.dev/projects/github.com/${{ github.repository }}" | jq -r '.score // empty')
+          if [ -z "$SCORE" ]; then
+            echo "Failed to retrieve Scorecard score from api.scorecard.dev"
+            exit 1
+          fi
+          echo "Current OpenSSF Scorecard score: $SCORE (minimum baseline: $MIN_SCORE)"
+          awk -v s="$SCORE" -v m="$MIN_SCORE" 'BEGIN { if (s + 0 < m + 0) exit 1 }'
