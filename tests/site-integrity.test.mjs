@@ -212,6 +212,9 @@ test("alias strategy tooltip and Domain/Masked docs are wired cleanly", () => {
 test("identity inputs have no pre-filled dummy values", () => {
   assert.equal(html.includes('value="Alex Rivera"'), false);
   assert.equal(html.includes('value="alex@example.com"'), false);
+  assert.equal(html.includes('placeholder="Alex Rivera"'), false, "Placeholder Alex Rivera is not allowed");
+  assert.equal(html.includes('placeholder="Richmond"'), false, "Placeholder Richmond is not allowed");
+  assert.equal(html.includes('placeholder="Richmond, VA 23219"'), false, "Placeholder Richmond, VA 23219 is not allowed");
   assert.equal(js.includes('full_name: "Alex Rivera"'), false);
   assert.equal(js.includes('email: "alex@example.com"'), false);
 });

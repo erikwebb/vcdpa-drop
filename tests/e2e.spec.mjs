@@ -144,6 +144,12 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#profile-state")).toHaveValue("VA");
     await expect(page.locator("#live-preview-output")).toContainText("[Your Full Name]");
 
+    // Validation requires user to fill out name, email, and city before dispatch or copy
+    await page.click("#copy-btn");
+    await expect(page.locator("#toast")).toBeVisible();
+    await expect(page.locator("#toast-message")).toContainText("Please enter your Full Name in Step 2.");
+    await page.click("#toast-close-btn");
+
     // 4. Filter chips & exposure triage
     await page.click('#intake-chips .chip[data-filter="confirmed"]');
     await expect(page.locator("#broker-select option")).toHaveCount(1);
