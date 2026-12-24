@@ -30,11 +30,32 @@ Three Virginia-specific realities shape this app:
 
 ---
 
+## Direct Consumer Requests vs. Automated Removal Services
+
+A frequent question is: *Why not just subscribe to an automated removal service like EasyOptOuts, DeleteMe, or Incogni?*
+
+While automated services can be convenient for background scrubbing of low-tier web forms, data brokers have established well-documented playbooks to stall or reject commercial third parties:
+
+| Feature / Dimension | `vcdpa-drop` (This Tool) | Automated Removal Services (e.g. EasyOptOuts, DeleteMe, Incogni) |
+| :--- | :--- | :--- |
+| **Legal Relationship** | **Direct Consumer Request** (`Va. Code § 59.1-577`). Sent directly from your email/domain to the broker. | **Third-Party "Authorized Agent"**. Sent by an automated commercial intermediary. |
+| **Broker Response & Loophole Resistance** | **Zero legal loopholes.** Brokers cannot demand a notarized Power of Attorney or claim third-party agent fraud. | **Frequent stalls & rejections.** Brokers routinely reject bot emails or demand the consumer email them directly. |
+| **Data Custody & PII** | **Zero Data Transfer.** 100% client-side (`localStorage`). Your name, emails, and address never touch an external server. | **High Custody.** You hand over your full name, past addresses, DOB, and phone numbers to a centralized cloud database. |
+| **Cost** | **100% Free & Open Source (MIT)**. | Paid subscription ($20/yr to $130+/yr). |
+| **Enforcement & Escalation** | Enforces the 45-day statutory window and compiles formal **Virginia AG Complaint Dossiers** (`§ 59.1-584`). | Limited to re-running automated scripts or notifying you that manual consumer action is required. |
+
+### The "Authorized Agent" Loophole
+Under privacy statutes like the VCDPA and CCPA, businesses may require third-party agents to provide notarized proof of authorization or require consumers to verify their identity directly with the broker. Stubborn data brokers exploit this loophole by sending canned rejections to automated services. 
+
+Because `vcdpa-drop` outputs **consumer-originated requests directly from your own email or custom alias**, data brokers have no legal excuse to ignore you, and the Virginia Attorney General's 45-day statutory enforcement clock starts immediately upon delivery.
+
+---
+
 ## Features
 
 - **100% Client-Side Privacy:** Runs entirely inside your browser using vanilla HTML, CSS, JavaScript, and `localStorage`. Zero CDNs, zero build step, zero telemetry.
 - **Guided 1 → 2 → 3 Live Request Generator:**
-  - **Step 1 — Import & Select Brokers:** Starts clean with zero dummy data and auto-opens the drag-and-drop / paste importer for **CA CPPA CSV**, **Optery JSON**, **markramm JSON**, or LLM-converted exposure reports (with a one-click **Copy LLM Prompt** helper and an opt-in **Try with synthetic demo brokers** button). Supports exposure triage (`Confirmed` / `False Positive`) and parent-controller clustering.
+  - **Step 1 — Import & Select Brokers:** Starts clean with zero dummy data and auto-opens the drag-and-drop / paste importer for **CA CPPA CSV**, community JSON directories (Optery, markramm), or exposure reports from **Mozilla Monitor**, **Kanary**, or **Optery** (with a one-click **Copy LLM Prompt** helper and an opt-in **Try with synthetic demo brokers** button). Supports exposure triage (`Confirmed` / `False Positive`) and parent-controller clustering.
   - **Step 2 — Request & Identity Details:** Live Virginia residency check, notice modes (`Initial (45d)`, `Overdue`, `Appeal (60d)`, `AG Packet`), per-broker `+alias` / custom alias domain generator, date stamping, and collapsible optional identifiers (`street_address`, `phone`, `dob`, appeal context).
   - **Step 3 — Live Preview & Inspection:** Updates instantaneously as you type with statutory deadline badge, disclosure-paradox warnings, `mailto:` launch, `.eml` download, copy to clipboard, and Virginia AG complaint packet exports (`.md` / `.json`).
 - **Local Request Tracker:** Tracks requests in `localStorage` with the full VCDPA state machine (including single +45-day extension enforcement), row-click bulk updates, Mail Merge CSV export, anonymized stats sharing, overdue indicators, audit trail timeline, and **Export / Import JSON Backup**.

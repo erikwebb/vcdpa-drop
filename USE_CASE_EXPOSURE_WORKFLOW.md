@@ -1,6 +1,6 @@
 # Use Case: Free Exposure Scan + Client-Only `vcdpa-drop` Enforcement
 
-This document describes a core real-world workflow for a **client-only (local-first)** `vcdpa-drop`: pairing a free third-party exposure scan (such as Optery's Free Basic report) as a **discovery layer** with `vcdpa-drop` as a **consumer-originated Virginia VCDPA enforcement and tracking engine**.
+This document describes a core real-world workflow for a **client-only (local-first)** `vcdpa-drop`: pairing a free third-party exposure scan (such as **Mozilla Monitor**, **Kanary**, or **Optery Free Basic**) as a **discovery layer** with `vcdpa-drop` as a **consumer-originated Virginia VCDPA enforcement and tracking engine**.
 
 ---
 
@@ -22,7 +22,7 @@ Moving `vcdpa-drop` to a **100% client-only** browser app eliminates the central
 ## 2. End-to-End User Workflow
 
 ### Step 1: Discovery via Free Exposure Scan
-- The user runs a free scan (e.g., Optery Free Basic) using minimal inputs—deliberately omitting sensitive fields like Date of Birth when not needed for matching.
+- The user runs a free exposure scan (e.g., Mozilla Monitor, Kanary, or Optery Basic) using minimal inputs—deliberately omitting sensitive fields like Date of Birth when not needed for matching.
 - The scan surfaces a concrete list of exposed profiles (typically 25–50 matches) alongside screenshots or profile previews showing exactly which fields are exposed (e.g., current street address, past cities, phone numbers, personal email, job title, relatives).
 
 ### Step 2: Triage & Import Confirmed Exposures
