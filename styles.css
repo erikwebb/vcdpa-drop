@@ -2306,6 +2306,26 @@ textarea { min-height: 76px; resize: vertical; }
 
 .modal-head h2 { margin: 0; font-size: 1.05rem; color: var(--text-strong); }
 
+.modal-close-x {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.35rem;
+  line-height: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  transition: background 0.12s, color 0.12s;
+}
+
+.modal-close-x:hover {
+  background: var(--surface-muted);
+  color: var(--text-strong);
+}
+
 .reset-modal-card { width: min(460px, 100%); }
 .llm-prompt-modal-card { width: min(640px, 100%); }
 
