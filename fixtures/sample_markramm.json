@@ -1,0 +1,13 @@
+{
+  "brokers": [
+    {
+      "id": "acme-people",
+      "name": "Acme People Search LLC",
+      "website": "https://acme-people.example",
+      "privacy_email": "privacy@acme-people.example",
+      "automation_tier": "assisted",
+      "category": "People Search",
+      "notes": "Synthetic enrichment record adding privacy email and automation tier."
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+Registration ID,Data Broker Name,DBA,Website,Email Address,Opt-Out URL,Privacy Policy URL,Physical Address,Collects Geolocation Data,Sells to AI Developers
+CA-0001,Example Data Corp,ExampleData,https://www.example-data.example,privacy@example-data.example,https://example-data.example/opt-out,https://example-data.example/privacy,"100 Sample St, Sacramento, CA 95814",Yes,No
+CA-0002,Acme People Search LLC,,acme-people.example,,https://acme-people.example/remove,https://acme-people.example/privacy,"200 Demo Ave, San Francisco, CA 94105",No,Yes
+CA-0003,Sample Analytics Inc,SampleMetrics,https://sample-analytics.example,dsar@sample-analytics.example,,,300 Test Blvd Austin TX 78701,Yes,Yes
+CA-0004,Manual Records Co,,https://manual-records.example,,,,"400 Archive Way, Richmond, VA 23219",No,No

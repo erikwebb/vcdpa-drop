@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Example Data Corp",
+    "website": "https://example-data.example",
+    "opt_out_url": "https://example-data.example/opt-out",
+    "email": "privacy@example-data.example",
+    "broker_type": "Marketing",
+    "description": "Synthetic marketing broker record for testing merge provenance."
+  },
+  {
+    "name": "Demo Background Checks",
+    "website": "https://demo-bg.example",
+    "opt_out_urls": ["https://demo-bg.example/optout"],
+    "broker_type": "People Search",
+    "description": "Synthetic portal-only broker record."
+  }
+]

@@ -1,0 +1,91 @@
+# vcdpa-drop
+
+[![Tests](https://github.com/erikwebb/vcdpa-drop/actions/workflows/test.yml/badge.svg)](https://github.com/erikwebb/vcdpa-drop/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+**A 100% client-side web application for Virginia Consumer Data Protection Act (VCDPA) deletion, opt-out, appeal, and Virginia Attorney General complaint packet workflows.**
+
+Zero accounts. Zero servers. Zero outbound network requests — cryptographically enforced by a strict **Content Security Policy (`default-src 'none'; connect-src 'none'`)**.
+
+Part of the **[Erik Webb Tools Collection](https://erikwebb.net/)**.
+
+> **Disclaimer:** `vcdpa-drop` is an open-source technical workflow tool, not legal advice. Always verify generated notices and complaint packets before submitting.
+
+> [!NOTE]
+> **📣 Tired of emailing brokers one by one?** Virginia’s **HB 638** (continued to the 2027 General Assembly session) would create a state data broker registry. **[Track HB 638](https://lis.virginia.gov/bill-details/20261/HB638)** on Virginia LIS and **[find your Delegate or Senator](https://whosmy.vga.virginia.gov/)** to ask them to support a California-style DROP portal.
+
+---
+
+## Why `vcdpa-drop` Exists
+
+California’s **[Delete Request and Opt-out Platform (DROP)](https://privacy.ca.gov/drop/)** (launched January 2026 under SB 362) gives residents a single portal to tell registered data brokers to delete their data — which is where the `vcdpa-drop` name comes from.
+
+Virginia’s **VCDPA** (`Va. Code § 59.1-575 et seq.`, effective January 1, 2023) grants Virginia residents enforceable rights to **delete**, **opt out**, **access**, **correct**, and **appeal**—**but Virginia does not yet have a state-run DROP portal or data broker registry** (HB 638 was continued to the 2027 General Assembly session).
+
+Three Virginia-specific realities shape this app:
+
+1. **No statutory authorized-agent mandate:** Unlike CA, VCDPA (`§ 59.1-577`) does not require controllers to honor third-party authorized agents. Dispatch is **consumer-originated** (`mailto:`, `.eml` download, copy to clipboard, or broker portal links).
+2. **Third-party suppression alternative (`§ 59.1-577(A)(3)`):** For data obtained from third-party sources, controllers may satisfy deletion by retaining a minimal suppression record and opting you out of all other processing. Every generated notice cites this pathway.
+3. **45 / 60-day deadlines & exclusive AG enforcement (`§ 59.1-577(B)–(C)`, `§ 59.1-584`):** Initial responses are due in **45 days** (one **45-day** extension with notice). Denials can be **appealed** (response due in **60 days**). Unresolved violations go to the **Virginia Attorney General** (30-day cure period; up to $7,500 per violation).
+
+---
+
+## Features
+
+- **100% Client-Side Privacy:** Runs entirely inside your browser using vanilla HTML, CSS, JavaScript, and `localStorage`. Zero CDNs, zero build step, zero telemetry.
+- **Guided 1 → 2 → 3 Live Request Generator:**
+  - **Step 1 — Import & Select Brokers:** Starts clean with zero dummy data and auto-opens the drag-and-drop / paste importer for **CA CPPA CSV**, **Optery JSON**, **markramm JSON**, or LLM-converted exposure reports (with a one-click **Copy LLM Prompt** helper and an opt-in **Try with synthetic demo brokers** button). Supports exposure triage (`Confirmed` / `False Positive`) and parent-controller clustering.
+  - **Step 2 — Request & Identity Details:** Live Virginia residency check, notice modes (`Initial (45d)`, `Overdue`, `Appeal (60d)`, `AG Packet`), per-broker `+alias` / custom alias domain generator, date stamping, and collapsible optional identifiers (`street_address`, `phone`, `dob`, appeal context).
+  - **Step 3 — Live Preview & Inspection:** Updates instantaneously as you type with statutory deadline badge, disclosure-paradox warnings, `mailto:` launch, `.eml` download, copy to clipboard, and Virginia AG complaint packet exports (`.md` / `.json`).
+- **Local Request Tracker:** Tracks requests in `localStorage` with the full VCDPA state machine (including single +45-day extension enforcement), row-click bulk updates, Mail Merge CSV export, anonymized stats sharing, overdue indicators, audit trail timeline, and **Export / Import JSON Backup**.
+
+---
+
+## Run Locally
+
+Open `index.html` directly in a browser, or serve statically with any local web server:
+
+```bash
+npx --yes serve .
+```
+
+To test registry imports, drag and drop any synthetic sample from [`fixtures/`](./fixtures/) (`sample_ca_cppa.csv`, `sample_optery.json`, `sample_markramm.json`) into Step 1’s importer.
+
+## Hosting on GitHub Pages
+
+Because `vcdpa-drop` consists solely of static root files (`index.html`, `styles.css`, `app.js`) with relative asset paths, you can deploy directly from the repository root via **GitHub Pages** with zero build pipeline.
+
+---
+
+## Testing
+
+### Unit & Integrity Checks (Zero Dependencies)
+
+Uses Node's built-in `node:test` runner:
+
+```bash
+node --check app.js && node --test tests/site-integrity.test.mjs
+```
+
+### Headless Browser E2E Suite (Playwright)
+
+```bash
+npm install
+npm run test:e2e
+```
+
+Covers the onboarding hero, 4-step and 11-step walkthrough tours, additive CSV/JSON imports (including markdown-fenced LLM JSON), exposure triage & parent clustering, sender alias modes (including **Masked + `+alias`**), two-tier Email / Virginia AG Complaint exports, batch queue, row-click bulk status updates, Mail Merge CSV export, anonymized stats zero-PII check, HB 638 email composer, selective reset, and strict CSP (zero console errors / zero outbound requests).
+
+Validates:
+- `app.js` JavaScript syntax
+- Strict CSP (`default-src 'none'`, `connect-src 'none'`, `script-src 'self'`) and zero external CDNs
+- Zero leftover server/API or Python/Docker files
+- Every DOM ID referenced via `$()` in `app.js` exists in `index.html`
+- Required VCDPA statutory citations are present
+- Synthetic sample files in `fixtures/` are valid CSV/JSON
+
+---
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
