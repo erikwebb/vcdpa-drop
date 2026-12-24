@@ -2362,7 +2362,7 @@
     },
     {
       title: "Download Vetted Lists or Convert an Exposure Scan",
-      body: "Grab the official CA CPPA Data Broker Registry CSV (recommended primary seed), optional community JSON directories, or run a free exposure scan (e.g. Mozilla Monitor, Kanary, Optery) and click 'Preview LLM Prompt' to convert it into drop-in JSON.",
+      body: "Grab the official CA CPPA Data Broker Registry CSV (recommended primary seed), optional community JSON directories, or run a free exposure scan (e.g. Kanary, Optery) and click 'Preview LLM Prompt' to convert it into drop-in JSON.",
       tip: "Skip DOB during scans and redact your personal info before pasting into any external LLM.",
       view: "generator",
       getTarget: () => document.querySelector(".hero-guide-card"),
@@ -2386,7 +2386,7 @@
     },
     {
       title: "Seed Brokers or Import an Exposure Scan",
-      body: "Instead of blasting 500+ brokers blindly, start with a vetted CA CPPA CSV export or a free exposure scan (such as Mozilla Monitor, Kanary, or Optery Basic) so you only contact brokers that actually hold your data.",
+      body: "Instead of blasting 500+ brokers blindly, start with a vetted CA CPPA CSV export or a free exposure scan (such as Kanary or Optery Basic) so you only contact brokers that actually hold your data.",
       tip: "Skip DOB during scans and redact your personal info before pasting the report into an LLM using 'Preview LLM Prompt'.",
       view: "generator",
       getTarget: () => document.querySelector("#import-details"),
