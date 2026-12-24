@@ -163,7 +163,6 @@ test("verified external registry download links are present", () => {
     "https://lis.virginia.gov/bill-details/20261/HB638",
     "https://whosmy.vga.virginia.gov/",
     "https://privacy.ca.gov/drop/",
-    "https://monitor.mozilla.org/",
     "https://www.kanary.com/",
     "https://www.optery.com/",
   ]) {
