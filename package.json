@@ -1,0 +1,14 @@
+{
+  "name": "vcdpa-drop",
+  "private": true,
+  "type": "module",
+  "description": "100% client-side Virginia VCDPA deletion, opt-out, appeal, and AG complaint packet generator",
+  "scripts": {
+    "test:unit": "node --check app.js && node --test tests/site-integrity.test.mjs",
+    "test:e2e": "playwright test",
+    "test": "npm run test:unit && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

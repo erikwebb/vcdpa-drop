@@ -1,0 +1,21 @@
+# Local user data & exports (NEVER commit!)
+*.eml
+*.db
+profile.json
+*backup*.json
+complaints/
+queue/
+
+# Downloaded third-party broker registries (respect upstream licenses)
+data/
+downloads/
+
+# Node (Playwright E2E tests only; runtime stays zero-dependency)
+node_modules/
+test-results/
+playwright-report/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
