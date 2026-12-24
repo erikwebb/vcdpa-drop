@@ -882,7 +882,7 @@
     <div class="modal-card llm-prompt-modal-card">
       <div class="modal-head">
         <h2 id="llm-prompt-modal-title">LLM Conversion Prompt</h2>
-        <button id="llm-prompt-modal-close-btn" class="btn btn-subtle btn-xs" type="button">Close</button>
+        <button id="llm-prompt-modal-close-btn" class="modal-close-x" type="button" aria-label="Close modal">×</button>
       </div>
       <p class="muted-xs mb-sm">
         Review or copy the prompt template below to use with Claude, ChatGPT, or your local LLM to convert a redacted exposure scan into drop-in JSON for <strong>vcdpa-drop</strong>.
@@ -900,8 +900,7 @@
         <textarea id="llm-prompt-textarea" rows="12" readonly class="code-font"></textarea>
       </div>
 
-      <div class="modal-actions" style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.8rem;">
-        <button id="llm-prompt-modal-cancel-btn" class="btn btn-outline btn-sm" type="button">Close</button>
+      <div class="modal-actions" style="display: flex; justify-content: flex-end; margin-top: 0.8rem;">
         <button id="llm-prompt-modal-copy-btn" class="btn btn-primary btn-sm" type="button">Copy to Clipboard</button>
       </div>
     </div>

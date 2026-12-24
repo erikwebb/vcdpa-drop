@@ -1962,7 +1962,6 @@
 
     $("llm-prompt-modal-close-btn").addEventListener("click", closeLlmPromptModal);
     $("llm-prompt-modal-backdrop").addEventListener("click", closeLlmPromptModal);
-    $("llm-prompt-modal-cancel-btn").addEventListener("click", closeLlmPromptModal);
     $("llm-prompt-modal-copy-btn").addEventListener("click", () => {
       const promptText = $("llm-prompt-textarea").value || getLlmPromptText();
       copyText(promptText, "LLM conversion prompt copied — redact PII before pasting your report.");
