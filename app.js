@@ -509,20 +509,20 @@
       return {
         source: "ca_cppa",
         brokers: rows.map((row) => {
-          const name = pick(row, ["data_broker_name", "business_name", "entity_name", "name"]);
+          const name = pick(row, ["data_broker_name", "business_name", "entity_name", "company_name", "company", "broker_name", "name"]);
           if (!name) return null;
-          const website = normalizeUrl(pick(row, ["website", "primary_website", "business_website", "url"]));
+          const website = normalizeUrl(pick(row, ["website", "primary_website", "business_website", "company_website", "web_address", "url"]));
           const privacy_email = extractEmail(
-            pick(row, ["privacy_email", "email", "email_address", "contact_email", "consumer_request_email"]) ||
+            pick(row, ["privacy_email", "email", "email_address", "contact_email", "consumer_request_email", "opt_out_email"]) ||
             pickTokens(row, ["email"])
           );
-          const rawOpt = pick(row, ["opt_out_url", "opt_out_link", "link_to_opt_out", "how_to_opt_out", "deletion_url", "privacy_rights_url"]) ||
+          const rawOpt = pick(row, ["opt_out_url", "opt_out_link", "link_to_opt_out", "how_to_opt_out", "deletion_url", "privacy_rights_url", "opt_out_instructions"]) ||
             pickTokens(row, ["opt", "out"]);
           const opt_out_url = rawOpt && (rawOpt.includes(".") || rawOpt.toLowerCase().includes("http")) ? normalizeUrl(rawOpt) : "";
-          const rawDsar = pick(row, ["dsar_portal_url", "request_url", "delete_request_url", "privacy_policy_url"]) ||
+          const rawDsar = pick(row, ["dsar_portal_url", "request_url", "delete_request_url", "privacy_policy_url", "privacy_policy"]) ||
             pickTokens(row, ["privacy", "url"]);
           const dsar_portal_url = rawDsar && (rawDsar.includes(".") || rawDsar.toLowerCase().includes("http")) ? normalizeUrl(rawDsar) : "";
-          const regId = pick(row, ["registration_id", "reg_id", "id", "ca_reg_id", "registration_number"]);
+          const regId = pick(row, ["registration_id", "reg_id", "id", "ca_reg_id", "vt_reg_id", "tx_reg_id", "registration_number", "registration_no"]);
           const disclosures = {};
           const geo = pickTokens(row, ["geolocation"]);
           const sens = pickTokens(row, ["sensitive"]);
@@ -532,19 +532,21 @@
           if (sens) disclosures.collects_sensitive_data = sens;
           if (ai) disclosures.sells_to_ai_developers = ai;
           if (gov) disclosures.sells_to_government = gov;
+          const isCa = Boolean(row.data_broker_name || (regId && String(regId).startsWith("CA-")) || adapter === "ca_cppa");
+          const sourceName = isCa ? "ca_cppa" : "state_registry";
           const b = {
             slug: makeBrokerSlug(name, website),
             name,
-            dba: pick(row, ["dba", "doing_business_as", "other_names"]),
+            dba: pick(row, ["dba", "doing_business_as", "other_names", "trade_name"]),
             website,
             privacy_email,
             opt_out_url,
             dsar_portal_url,
-            mailing_address: pick(row, ["physical_address", "mailing_address", "address", "business_address"]),
-            broker_type: pick(row, ["broker_type", "category"]),
+            mailing_address: pick(row, ["physical_address", "mailing_address", "address", "business_address", "principal_address"]),
+            broker_type: pick(row, ["broker_type", "category", "business_type", "type"]),
             automation_tier: "",
-            sources: ["ca_cppa"],
-            external_ids: regId ? { ca_cppa: regId } : {},
+            sources: [sourceName],
+            external_ids: regId ? { [sourceName]: regId } : {},
             disclosures,
             notes: "",
           };

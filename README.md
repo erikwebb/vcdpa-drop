@@ -1,6 +1,7 @@
 # vcdpa-drop
 
 [![Tests](https://github.com/erikwebb/vcdpa-drop/actions/workflows/test.yml/badge.svg)](https://github.com/erikwebb/vcdpa-drop/actions/workflows/test.yml)
+[![Nightly Upstream](https://github.com/erikwebb/vcdpa-drop/actions/workflows/nightly-upstream.yml/badge.svg)](https://github.com/erikwebb/vcdpa-drop/actions/workflows/nightly-upstream.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **A 100% client-side web application for Virginia Consumer Data Protection Act (VCDPA) deletion, opt-out, appeal, and Virginia Attorney General complaint packet workflows.**
@@ -55,7 +56,7 @@ Because `vcdpa-drop` outputs **consumer-originated requests directly from your o
 
 - **100% Client-Side Privacy:** Runs entirely inside your browser using vanilla HTML, CSS, JavaScript, and `localStorage`. Zero CDNs, zero build step, zero telemetry.
 - **Guided 1 → 2 → 3 Live Request Generator:**
-  - **Step 1 — Import & Select Brokers:** Starts clean with zero dummy data and auto-opens the drag-and-drop / paste importer for **CA CPPA CSV**, community JSON directories (Optery, markramm), or exposure reports from [**Kanary**](https://www.kanary.com/) or [**Optery**](https://www.optery.com/) (with an interactive **Preview LLM Prompt** popover helper and an opt-in **Try with synthetic demo brokers** button). Supports exposure triage (`Confirmed` / `False Positive`) and parent-controller clustering.
+  - **Step 1 — Import & Select Brokers:** Starts clean with zero dummy data and auto-opens the drag-and-drop / paste importer for **markramm multi-state JSON (CA + VT)**, **CA CPPA CSV**, generic state registry CSV exports (Texas, Vermont, etc.), Optery JSON, or exposure reports from [**Kanary**](https://www.kanary.com/) or [**Optery**](https://www.optery.com/) (with an interactive **Preview LLM Prompt** popover helper and an opt-in **Try with synthetic demo brokers** button). Supports exposure triage (`Confirmed` / `False Positive`) and parent-controller clustering.
   - **Step 2 — Request & Identity Details:** Live Virginia residency check, notice modes (`Initial (45d)`, `Overdue`, `Appeal (60d)`, `AG Packet`), per-broker `+alias` / custom alias domain generator, date stamping, and collapsible optional identifiers (`street_address`, `phone`, `dob`, appeal context).
   - **Step 3 — Live Preview & Inspection:** Updates instantaneously as you type with statutory deadline badge, disclosure-paradox warnings, `mailto:` launch, `.eml` download, copy to clipboard, and Virginia AG complaint packet exports (`.md` / `.json`).
 - **Local Request Tracker:** Tracks requests in `localStorage` with the full VCDPA state machine (including single +45-day extension enforcement), row-click bulk updates, Mail Merge CSV export, anonymized stats sharing, overdue indicators, audit trail timeline, and **Export / Import JSON Backup**.

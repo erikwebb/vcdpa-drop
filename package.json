@@ -6,6 +6,7 @@
   "scripts": {
     "test:unit": "node --check app.js && node --test tests/site-integrity.test.mjs",
     "test:e2e": "playwright test",
+    "test:upstream": "node --test tests/upstream-registries.test.mjs",
     "test": "npm run test:unit && npm run test:e2e"
   },
   "devDependencies": {
