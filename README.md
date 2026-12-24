@@ -2,6 +2,7 @@
 
 [![Tests](https://github.com/erikwebb/vcdpa-drop/actions/workflows/test.yml/badge.svg)](https://github.com/erikwebb/vcdpa-drop/actions/workflows/test.yml)
 [![Nightly Upstream](https://github.com/erikwebb/vcdpa-drop/actions/workflows/nightly-upstream.yml/badge.svg)](https://github.com/erikwebb/vcdpa-drop/actions/workflows/nightly-upstream.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/erikwebb/vcdpa-drop/badge)](https://scorecard.dev/viewer/?uri=github.com/erikwebb/vcdpa-drop)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **A 100% client-side web application for Virginia Consumer Data Protection Act (VCDPA) deletion, opt-out, appeal, and Virginia Attorney General complaint packet workflows.**
