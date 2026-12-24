@@ -256,12 +256,12 @@
               <strong>Or start from an exposure scan (Mozilla Monitor, Kanary, Optery)</strong>
             </div>
             <p class="muted-xs">
-              Run a free scan on <strong>Mozilla Monitor</strong>, <strong>Kanary</strong>, or <strong>Optery Basic</strong> (skip DOB), redact personal info, then use <strong>Copy LLM Prompt</strong> to convert the broker list into drop-in JSON.
+              Run a free scan on <strong>Mozilla Monitor</strong>, <strong>Kanary</strong>, or <strong>Optery Basic</strong> (skip DOB), redact personal info, then use <strong>Preview LLM Prompt</strong> to view and copy the prompt to convert the broker list into drop-in JSON.
             </p>
           </div>
 
           <div class="btn-grid-2 mt-sm">
-            <button id="hero-copy-prompt-btn" class="btn btn-secondary btn-sm" type="button">Copy LLM Prompt</button>
+            <button id="hero-copy-prompt-btn" class="btn btn-secondary btn-sm" type="button">Preview LLM Prompt</button>
             <button id="hero-start-tour-btn" class="btn btn-subtle btn-sm" type="button">Interactive Guide</button>
           </div>
 
@@ -366,7 +366,7 @@
               <div class="tip-box">
                 <div class="tip-head">
                   <strong>Tip: Free Exposure Scans (Mozilla Monitor, Kanary, Optery)</strong>
-                  <button id="copy-llm-prompt-btn" class="btn btn-secondary btn-xs" type="button">Copy LLM Prompt</button>
+                  <button id="copy-llm-prompt-btn" class="btn btn-secondary btn-xs" type="button">Preview LLM Prompt</button>
                 </div>
                 <p class="muted-xs">
                   Run a free scan on <strong>Mozilla Monitor</strong>, <strong>Kanary</strong>, or <strong>Optery</strong> with minimal info (skip DOB), then <strong>redact your personal data</strong>
@@ -729,7 +729,7 @@
               <p class="preview-empty-title">No broker list loaded yet</p>
               <p class="preview-empty-sub">Start with Step 1: drop a CA CPPA CSV, paste a redacted exposure report, or load synthetic demos to explore.</p>
               <div class="preview-empty-actions">
-                <button id="empty-copy-prompt-btn" class="btn btn-secondary btn-xs" type="button">Copy LLM Prompt</button>
+                <button id="empty-copy-prompt-btn" class="btn btn-secondary btn-xs" type="button">Preview LLM Prompt</button>
                 <button id="empty-load-demo-btn" class="btn btn-outline btn-xs" type="button">Load Demo Brokers</button>
               </div>
             </div>
@@ -875,6 +875,37 @@
       </p>
     </div>
   </footer>
+
+  <!-- LLM Prompt Preview & Copy Modal -->
+  <div id="llm-prompt-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="llm-prompt-modal-title">
+    <div class="modal-backdrop" id="llm-prompt-modal-backdrop"></div>
+    <div class="modal-card llm-prompt-modal-card">
+      <div class="modal-head">
+        <h2 id="llm-prompt-modal-title">LLM Conversion Prompt</h2>
+        <button id="llm-prompt-modal-close-btn" class="btn btn-subtle btn-xs" type="button">Close</button>
+      </div>
+      <p class="muted-xs mb-sm">
+        Review or copy the prompt template below to use with Claude, ChatGPT, or your local LLM to convert a redacted exposure scan into drop-in JSON for <strong>vcdpa-drop</strong>.
+      </p>
+
+      <div class="tip-box mb-sm">
+        <strong style="color: var(--amber-800);">⚠️ Privacy Reminder:</strong>
+        <p class="muted-xs">
+          <strong>Never paste raw personal information</strong> (such as your full name, real street address, phone number, or date of birth) into external LLMs. Always redact personal identifiers from your scan report before pasting.
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="llm-prompt-textarea">Prompt Template</label>
+        <textarea id="llm-prompt-textarea" rows="12" readonly class="code-font"></textarea>
+      </div>
+
+      <div class="modal-actions" style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.8rem;">
+        <button id="llm-prompt-modal-cancel-btn" class="btn btn-outline btn-sm" type="button">Close</button>
+        <button id="llm-prompt-modal-copy-btn" class="btn btn-primary btn-sm" type="button">Copy to Clipboard</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Request Detail / Management Modal -->
   <div id="request-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">

@@ -113,6 +113,10 @@ test("exposure workflow features are wired up", () => {
     "paste-import-textarea",
     "alias-override",
     "portal-submission-ref",
+    "llm-prompt-modal",
+    "llm-prompt-textarea",
+    "llm-prompt-modal-close-btn",
+    "llm-prompt-modal-copy-btn",
   ]) {
     assert.ok(html.includes(`id="${id}"`), `Missing exposure workflow DOM element: ${id}`);
   }
