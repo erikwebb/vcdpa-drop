@@ -3,10 +3,13 @@
 [![Tests](https://github.com/erikwebb/vcdpa-drop/actions/workflows/test.yml/badge.svg)](https://github.com/erikwebb/vcdpa-drop/actions/workflows/test.yml)
 [![Nightly Upstream](https://github.com/erikwebb/vcdpa-drop/actions/workflows/nightly-upstream.yml/badge.svg)](https://github.com/erikwebb/vcdpa-drop/actions/workflows/nightly-upstream.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Live App](https://img.shields.io/badge/Live_App-erikwebb.net%2Fvcdpa--drop-2563eb.svg)](https://www.erikwebb.net/vcdpa-drop/)
 
 **A 100% client-side web application for Virginia Consumer Data Protection Act (VCDPA) deletion, opt-out, appeal, and Virginia Attorney General complaint packet workflows.**
 
 Zero accounts. Zero servers. Zero outbound network requests — cryptographically enforced by a strict **Content Security Policy (`default-src 'none'; connect-src 'none'`)**.
+
+**[Try the live app → www.erikwebb.net/vcdpa-drop](https://www.erikwebb.net/vcdpa-drop/)**
 
 > **Disclaimer:** `vcdpa-drop` is an open-source technical workflow tool, not legal advice. Always verify generated notices and complaint packets before submitting.
 
