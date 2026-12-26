@@ -39,7 +39,7 @@
     '3. In "exposed_fields", use only category tags from: street_address, phone, email, dob, relatives, employer.',
     '4. Set "exposure_status" to "confirmed", "false_positive", or "unreviewed".',
     '5. If multiple sites share a known parent controller (e.g., PeopleConnect, Whitepages, InfoTracer), set "parent_controller_slug" to the parent\'s bare domain slug (e.g., "peopleconnect-us", "whitepages-com", "infotracer-com").',
-    '6. Leave "privacy_email", "opt_out_url", and "suppression_portal_url" as "" unless explicitly given in the report — do not guess or invent contact details.',
+    '6. Leave "privacy_email", "opt_out_url", and "suppression_portal_url" as "" unless explicitly given in the report — do not guess or invent contact details. (vcdpa-drop fills in verified emails/URLs when you also import markramm JSON, CA CPPA CSV, or Optery Directory JSON.)',
     '7. Set "website" to the canonical bare https:// domain (no tracking parameters).',
     "8. Output valid JSON only.",
     "",
@@ -190,6 +190,8 @@
     street_address: "",
     phone: "",
     date_of_birth: "",
+    record_emails: "",
+    strict_optional_fields: true,
     alias_mode: "plus",
     alias_domain: "",
     use_plus_alias: true,
@@ -283,6 +285,9 @@
     const storedProfile = safeJsonParse(localStorage.getItem(STORAGE_KEYS.profile), null);
     if (storedProfile && typeof storedProfile === "object") {
       state.profile = { ...DEFAULT_PROFILE, ...storedProfile };
+      if (typeof state.profile.strict_optional_fields !== "boolean") {
+        state.profile.strict_optional_fields = true;
+      }
       if (!["plus", "domain", "override", "primary"].includes(state.profile.alias_mode)) {
         if ((state.profile.sender_email_override || "").trim()) state.profile.alias_mode = "override";
         else if ((state.profile.alias_domain || "").trim()) state.profile.alias_mode = "domain";
@@ -290,9 +295,8 @@
       }
     }
 
-    if (state.brokers.length) {
-      state.selectedBrokerSlug = state.brokers[0].slug;
-    }
+    // Leave selectedBrokerSlug blank so renderBrokerSelector picks the first alphabetical Not Started broker
+    state.selectedBrokerSlug = "";
   }
 
   function persistBrokers() {
@@ -328,14 +332,52 @@
     }
   }
 
+  const EXPOSED_FIELD_ALIASES = {
+    email_address: "email",
+    "e-mail": "email",
+    email: "email",
+    address: "street_address",
+    home_address: "street_address",
+    mailing_address: "street_address",
+    street_address: "street_address",
+    phone_number: "phone",
+    telephone: "phone",
+    phone: "phone",
+    date_of_birth: "dob",
+    birthdate: "dob",
+    dob: "dob",
+    relatives: "relatives",
+    employer: "employer",
+  };
+
+  function normalizeExposedFields(fields) {
+    if (!Array.isArray(fields)) return [];
+    const out = new Set();
+    for (const raw of fields) {
+      const key = String(raw || "").trim().toLowerCase().replace(/\s+/g, "_");
+      if (!key) continue;
+      out.add(EXPOSED_FIELD_ALIASES[key] || key);
+    }
+    return Array.from(out);
+  }
+
   function getExposure(slug) {
-    return state.exposures[slug] || {
-      broker_slug: slug,
-      status: "unreviewed",
-      discovery_source: "",
-      discovered_at: "",
-      exposed_fields: [],
-      evidence_note: "",
+    const rec = state.exposures[slug];
+    if (!rec) {
+      return {
+        broker_slug: slug,
+        status: "unreviewed",
+        discovery_source: "",
+        discovered_at: "",
+        exposed_fields: [],
+        evidence_note: "",
+        profile_url: "",
+      };
+    }
+    return {
+      ...rec,
+      exposed_fields: normalizeExposedFields(rec.exposed_fields),
+      profile_url: normalizeUrl(rec.profile_url || ""),
     };
   }
 
@@ -369,10 +411,11 @@
 
   function normalizeUrl(url) {
     const raw = String(url || "").trim();
-    if (!raw) return "";
+    if (!raw || raw.includes(" ") || raw.startsWith("<")) return "";
     if (/^https?:\/\//i.test(raw)) return raw;
-    if (raw.includes(".") && !raw.includes(" ")) return `https://${raw}`;
-    return raw;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return "";
+    if (raw.includes(".")) return `https://${raw}`;
+    return "";
   }
 
   function extractEmail(val) {
@@ -495,7 +538,10 @@
       if (cleanText.startsWith("[") || cleanText.startsWith("{")) {
         const parsed = JSON.parse(cleanText);
         if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.brokers)) resolved = "markramm";
-        else if (Array.isArray(parsed) && parsed.some((x) => Array.isArray(x.opt_out_urls))) resolved = "optery";
+        else if (
+          Array.isArray(parsed) &&
+          parsed.some((x) => x && (Array.isArray(x.opt_out_urls) || "optery_support_tier" in x || "opt_out_guide_url" in x))
+        ) resolved = "optery";
         else resolved = "custom";
       } else if (filename.toLowerCase().endsWith(".csv") || cleanText.includes(",")) {
         resolved = "ca_cppa";
@@ -605,8 +651,9 @@
                 status: exposureStatusRaw,
                 discovery_source: String(item.discovery_source || resolved).trim(),
                 discovered_at: String(item.discovered_at || todayIso()).trim(),
-                exposed_fields: Array.isArray(item.exposed_fields) ? item.exposed_fields.map((f) => String(f).trim()).filter(Boolean) : [],
+                exposed_fields: normalizeExposedFields(item.exposed_fields),
                 evidence_note: String(item.evidence_note || "").trim(),
+                profile_url: normalizeUrl(item.profile_url || ""),
               }
             : null,
         };
@@ -616,18 +663,54 @@
     };
   }
 
+  function normalizeMatchName(name) {
+    return String(name || "")
+      .toLowerCase()
+      .replace(/^www\./, "")
+      .replace(/[,.]/g, " ")
+      .replace(/\b(inc|incorporated|llc|l\.l\.c|corp|corporation|co|company|ltd|limited|lp|llp)\b/g, "")
+      .replace(/[^a-z0-9]+/g, "")
+      .trim();
+  }
+
   function mergeBrokersIntoStore(incomingList) {
     const bySlug = new Map(state.brokers.map((b) => [b.slug, b]));
+    const byNormName = new Map();
+    for (const b of state.brokers) {
+      const k = normalizeMatchName(b.name);
+      if (k && !byNormName.has(k)) byNormName.set(k, b.slug);
+    }
+
+    const prevSelected = bySlug.get(state.selectedBrokerSlug);
+    const prevSelectedIntake = prevSelected ? prevSelected.intake_method : "";
+
     let inserted = 0;
     let updated = 0;
     let exposuresImported = 0;
     for (const rawInc of incomingList) {
       const { _exposure, ...inc } = rawInc;
+      const normName = normalizeMatchName(inc.name);
+      const incDomain = normalizeDomain(inc.website);
+      let matchedSlug = null;
+      if (bySlug.has(inc.slug)) {
+        matchedSlug = inc.slug;
+      } else if (normName && byNormName.has(normName)) {
+        const candidate = bySlug.get(byNormName.get(normName));
+        const candDomain = candidate ? normalizeDomain(candidate.website) : "";
+        // Only fall back to name matching when at least one side lacks a domain,
+        // so distinct sites like peoplesearch.com vs people-search.org never collide.
+        if (candidate && (!incDomain || !candDomain || incDomain === candDomain)) {
+          matchedSlug = candidate.slug;
+        }
+      }
+      const targetSlug = matchedSlug || inc.slug;
+
       if (_exposure) {
-        updateExposure(inc.slug, _exposure);
+        updateExposure(targetSlug, _exposure);
         exposuresImported += 1;
       }
-      const existing = bySlug.get(inc.slug);
+
+      const existing = matchedSlug ? bySlug.get(matchedSlug) : null;
       if (existing) {
         const merged = {
           ...existing,
@@ -650,19 +733,25 @@
             : (existing.notes || ""),
         };
         merged.intake_method = inferIntake(merged);
-        bySlug.set(inc.slug, merged);
+        bySlug.set(existing.slug, merged);
+        if (normName && !byNormName.has(normName)) byNormName.set(normName, existing.slug);
         updated += 1;
       } else {
         bySlug.set(inc.slug, inc);
+        if (normName && !byNormName.has(normName)) byNormName.set(normName, inc.slug);
         inserted += 1;
       }
     }
     state.brokers = Array.from(bySlug.values()).sort((a, b) => a.name.localeCompare(b.name));
     if (!bySlug.has(state.selectedBrokerSlug) && state.brokers.length) {
-      state.selectedBrokerSlug = state.brokers[0].slug;
+      state.selectedBrokerSlug = "";
     }
+    const nextSelected = bySlug.get(state.selectedBrokerSlug);
+    const selectedEnriched = Boolean(
+      prevSelected && nextSelected && prevSelectedIntake === "manual" && nextSelected.intake_method !== "manual"
+    );
     persistBrokers();
-    return { inserted, updated, total: state.brokers.length, exposuresImported };
+    return { inserted, updated, total: state.brokers.length, exposuresImported, selectedEnriched };
   }
 
   // ── VCDPA Templates & Dispatch Builders ─────────────────────────────
@@ -671,18 +760,46 @@
     return state.brokers.find((b) => b.slug === state.selectedBrokerSlug) || state.brokers[0] || null;
   }
 
+  function getLatestRequestForBroker(slug) {
+    if (!slug) return null;
+    let best = null;
+    for (const r of state.requests) {
+      if (r.broker_slug !== slug) continue;
+      if (!best || Number(r.id) > Number(best.id)) best = r;
+    }
+    return best;
+  }
+
+  function formatOptionTrackerTag(req) {
+    if (!req) return "";
+    if (isRequestOverdue(req)) return "⚠ OVERDUE";
+    if (req.status === "fulfilled" || req.status === "suppressed" || req.status === "not_found") {
+      return `✓ ${req.status.replace(/_/g, " ").toUpperCase()}`;
+    }
+    if (req.status === "sent") return "✓ SENT";
+    return `• ${req.status.replace(/_/g, " ").toUpperCase()}`;
+  }
+
+  function brokerMatchesFilter(b, filter) {
+    const exp = getExposure(b.slug);
+    if (filter === "not_started") return !getLatestRequestForBroker(b.slug);
+    if (filter === "tracked") return Boolean(getLatestRequestForBroker(b.slug));
+    if (filter === "confirmed") return exp.status === "confirmed";
+    if (filter === "false_positive") return exp.status === "false_positive";
+    if (filter === "parents") return !b.parent_controller_slug;
+    if (filter === "email") return Boolean(b.privacy_email);
+    if (filter === "web_form") return Boolean(b.opt_out_url || b.dsar_portal_url || b.suppression_portal_url);
+    if (filter === "manual") return b.intake_method === "manual";
+    return true;
+  }
+
   function filteredBrokers() {
     const q = state.searchQuery.trim().toLowerCase();
     const f = state.activeFilter;
     return state.brokers.filter((b) => {
-      const exp = getExposure(b.slug);
-      if (f === "confirmed" && exp.status !== "confirmed") return false;
-      if (f === "false_positive" && exp.status !== "false_positive") return false;
-      if (f === "parents" && Boolean(b.parent_controller_slug)) return false;
-      if (f === "email" && !b.privacy_email) return false;
-      if (f === "web_form" && !(b.opt_out_url || b.dsar_portal_url || b.suppression_portal_url)) return false;
-      if (f === "manual" && b.intake_method !== "manual") return false;
+      if (!brokerMatchesFilter(b, f)) return false;
       if (q) {
+        const exp = getExposure(b.slug);
         const hay = [
           b.name,
           b.dba,
@@ -695,6 +812,16 @@
         if (!hay.includes(q)) return false;
       }
       return true;
+    });
+  }
+
+  function renderFilterCounts() {
+    document.querySelectorAll("#intake-chips [data-filter-count]").forEach((span) => {
+      const f = span.dataset.filterCount;
+      const count = f === "all"
+        ? state.brokers.length
+        : state.brokers.filter((b) => brokerMatchesFilter(b, f)).length;
+      span.textContent = `(${count})`;
     });
   }
 
@@ -731,29 +858,202 @@
     $("alias-override-field").classList.toggle("hidden", mode !== "override");
   }
 
+  function parseRecordEmails(profile, senderEmail) {
+    const senderLower = (senderEmail || "").trim().toLowerCase();
+    return (profile.record_emails || "")
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter((s) => s && s.toLowerCase() !== senderLower);
+  }
+
+  function getAliasRecommendation(broker, currentMode) {
+    if (!broker) return null;
+    const exp = getExposure(broker.slug);
+    const hasEmailTag = (exp.exposed_fields || []).includes("email");
+
+    if (exp.status === "false_positive") {
+      return {
+        tone: "rec-skip",
+        text: "Marked False Positive — skip sending so you don't expose any identifier to this broker.",
+        actionLabel: "",
+        actionMode: "",
+      };
+    }
+    if (exp.status === "confirmed" && hasEmailTag) {
+      return {
+        tone: "rec-ok",
+        text: "Email confirmed exposed — Primary is fine here (or keep an alias to filter replies & spot resale).",
+        actionLabel: currentMode !== "primary" ? "Use Primary" : "",
+        actionMode: currentMode !== "primary" ? "primary" : "",
+      };
+    }
+    if (exp.status === "confirmed") {
+      return {
+        tone: "",
+        text: "Recommended: +alias, Domain, or Masked — email isn't tagged as exposed on this broker.",
+        actionLabel: currentMode === "primary" ? "Switch to +alias" : "",
+        actionMode: currentMode === "primary" ? "plus" : "",
+      };
+    }
+    return {
+      tone: "",
+      text: "Recommended: +alias, Domain, or Masked — avoid giving your primary email to an unverified broker.",
+      actionLabel: currentMode === "primary" ? "Switch to +alias" : "",
+      actionMode: currentMode === "primary" ? "plus" : "",
+    };
+  }
+
+  function renderAliasRecommendation(broker) {
+    const box = $("alias-recommendation");
+    const rec = getAliasRecommendation(broker, state.profile.alias_mode || "plus");
+    box.innerHTML = "";
+    if (!rec) {
+      box.className = "alias-rec hidden";
+      return;
+    }
+    box.className = `alias-rec${rec.tone ? ` ${rec.tone}` : ""}`;
+    box.appendChild(el("span", { text: rec.text }));
+    if (rec.actionLabel && rec.actionMode) {
+      box.appendChild(el("button", {
+        type: "button",
+        class: "link-btn",
+        text: rec.actionLabel,
+        onclick: () => {
+          state.profile.alias_mode = rec.actionMode;
+          state.profile.use_plus_alias = rec.actionMode === "plus";
+          persistProfile();
+          syncAliasModeUi();
+          updateLivePreview();
+        },
+      }));
+    }
+  }
+
+  function resolveOptionalIdentifiers(profile, broker, senderEmail) {
+    const exp = broker ? getExposure(broker.slug) : { status: "unreviewed", exposed_fields: [] };
+    const isConfirmed = exp.status === "confirmed";
+    const fields = new Set(isConfirmed ? (exp.exposed_fields || []) : []);
+    const strict = profile.strict_optional_fields !== false;
+
+    const rawStreet = (profile.street_address || "").trim();
+    const rawPhone = (profile.phone || "").trim();
+    const rawDob = (profile.date_of_birth || "").trim();
+    const rawRecordEmails = parseRecordEmails(profile, senderEmail);
+
+    const streetExposed = fields.has("street_address");
+    const phoneExposed = fields.has("phone");
+    const dobExposed = fields.has("dob");
+    const emailExposed = fields.has("email");
+
+    const includeStreet = Boolean(rawStreet) && (!strict || streetExposed);
+    const includePhone = Boolean(rawPhone) && (!strict || phoneExposed);
+    const includeDob = Boolean(rawDob) && (!strict || dobExposed);
+    const includeRecordEmails = rawRecordEmails.length > 0 && (!strict || emailExposed);
+
+    return {
+      exp,
+      isConfirmed,
+      strict,
+      street: { raw: rawStreet, exposed: streetExposed, included: includeStreet },
+      phone: { raw: rawPhone, exposed: phoneExposed, included: includePhone },
+      dob: { raw: rawDob, exposed: dobExposed, included: includeDob },
+      recordEmails: { raw: rawRecordEmails, exposed: emailExposed, included: includeRecordEmails },
+    };
+  }
+
+  function renderOptionalFieldBadges(profile, broker, senderEmail) {
+    const r = resolveOptionalIdentifiers(profile, broker, senderEmail);
+    const applyState = (inputId, info) => {
+      const node = $(inputId);
+      if (!node) return;
+      node.classList.remove("field-state-included", "field-state-nudge", "field-state-omitted");
+      const hasValue = Boolean(Array.isArray(info.raw) ? info.raw.length : info.raw);
+      if (!broker) {
+        node.removeAttribute("data-field-state");
+        node.title = "";
+      } else if (info.exposed && hasValue) {
+        node.classList.add("field-state-included");
+        node.dataset.fieldState = "included";
+        node.title = "Confirmed exposed on this broker — included in request.";
+      } else if (info.exposed) {
+        node.classList.add("field-state-nudge");
+        node.dataset.fieldState = "nudge";
+        node.title = "Confirmed exposed on this broker — add to improve match accuracy.";
+      } else if (r.strict) {
+        node.classList.add("field-state-omitted");
+        node.dataset.fieldState = "omitted";
+        node.title = "Not tagged as exposed on this broker — automatically omitted.";
+      } else {
+        node.classList.add("field-state-nudge");
+        node.dataset.fieldState = "unconfirmed";
+        node.title = "Not tagged as exposed on this broker — included because strict mode is off.";
+      }
+    };
+    applyState("profile-street", r.street);
+    applyState("profile-phone", r.phone);
+    applyState("profile-dob", r.dob);
+    applyState("profile-record-emails", r.recordEmails);
+  }
+
   function getDisclosureWarnings(profile, broker, senderEmail) {
     const warnings = [];
+    const r = resolveOptionalIdentifiers(profile, broker, senderEmail);
+    const emailAlreadyExposed = r.isConfirmed && r.recordEmails.exposed;
+
+    if (r.exp.status === "false_positive") {
+      warnings.push("Marked False Positive — skip sending to avoid disclosing new data.");
+    }
     if (!(profile.full_name || "").trim() || !(profile.email || "").trim() || !(profile.city || "").trim()) {
       warnings.push("Identity incomplete: enter your Full Name, Email, and Virginia City in Step 2 to generate a valid, personalized notice.");
     }
     if (senderEmail && profile.email && senderEmail.toLowerCase() === profile.email.toLowerCase()) {
-      warnings.push("Using your primary email address. Enable +alias or a custom alias domain to avoid giving a broker a new identifier.");
+      if (emailAlreadyExposed) {
+        warnings.push("Using your primary email (already confirmed exposed). An alias still helps filter replies and detect resale.");
+      } else if (r.exp.status !== "false_positive") {
+        warnings.push("Using your primary email address. Enable +alias or a custom alias domain to avoid giving a broker a new identifier.");
+      }
     }
-    if ((profile.street_address || "").trim()) warnings.push("Street address is included; remove it unless required for verification.");
-    if ((profile.phone || "").trim()) warnings.push("Phone number is included; remove it unless required for verification.");
-    if ((profile.date_of_birth || "").trim()) warnings.push("Date of birth is included; remove it unless required for verification.");
+
+    // Warn ONLY when an unconfirmed field is actually included (strict mode OFF)
+    if (r.recordEmails.included && !r.recordEmails.exposed) {
+      warnings.push("Record Email(s) to Delete are included even though email isn't tagged as exposed on this broker.");
+    }
+    if (r.street.included && !r.street.exposed) warnings.push("Street address is included; remove it unless required for verification.");
+    if (r.phone.included && !r.phone.exposed) warnings.push("Phone number is included; remove it unless required for verification.");
+    if (r.dob.included && !r.dob.exposed) warnings.push("Date of birth is included; remove it unless required for verification.");
+
+    // Gentle nudge when a broker has confirmed exposed fields that haven't been filled in yet
+    if (r.isConfirmed) {
+      const missing = [];
+      if (r.street.exposed && !r.street.raw) missing.push("Street Address");
+      if (r.phone.exposed && !r.phone.raw) missing.push("Phone");
+      if (r.dob.exposed && !r.dob.raw) missing.push("Date of Birth");
+      if (
+        r.recordEmails.exposed &&
+        !r.recordEmails.raw.length &&
+        senderEmail &&
+        profile.email &&
+        senderEmail.toLowerCase() !== profile.email.toLowerCase()
+      ) {
+        missing.push("Record Email(s) to Delete");
+      }
+      if (missing.length) {
+        warnings.push(
+          `Match tip: This broker exposes ${missing.join(", ")} — add ${missing.length === 1 ? "it" : "them"} in Fine-Tuning to help them locate your record.`
+        );
+      }
+    }
+
     if (broker && !broker.privacy_email && (broker.opt_out_url || broker.dsar_portal_url)) {
       warnings.push("No privacy email on file — submit through the broker's web opt-out portal instead.");
-    }
-    if (broker && !broker.privacy_email && !broker.opt_out_url && !broker.dsar_portal_url) {
-      warnings.push("No email or portal URL on file — manual lookup or postal mail required.");
     }
     return warnings;
   }
 
   function renderInitialNotice(profile, broker, requestType, senderEmail) {
     const name = profile.full_name.trim() || "[Your Full Name]";
-    const loc = [profile.street_address, profile.city, (profile.state || "VA").toUpperCase(), profile.zip_code]
+    const r = resolveOptionalIdentifiers(profile, broker, senderEmail);
+    const loc = [r.street.included ? r.street.raw : "", profile.city, (profile.state || "VA").toUpperCase(), profile.zip_code]
       .map((s) => (s || "").trim())
       .filter(Boolean)
       .join(", ");
@@ -763,9 +1063,12 @@
       blocks.push(
         "1. Right to Delete (Va. Code § 59.1-577(A)(3)): Please delete all personal data you hold " +
         "that was provided by or obtained about me. If your organization obtained my personal data " +
-        "from a source other than directly from me, please satisfy this request either by deleting " +
-        "the data outright or by (a) retaining only a minimal record of this deletion request solely " +
-        "to ensure my data remains deleted and (b) opting me out of processing for any other purpose."
+        "from a source other than directly from me, please satisfy this request by (a) retaining a " +
+        "record of this deletion request and the minimum data necessary solely to ensure my personal " +
+        "data remains deleted and not using that retained data for any other purpose, or (b) opting " +
+        "me out of processing my personal data for any non-exempt purpose. Please apply this " +
+        "suppression against future third-party data refreshes, acquisitions, or re-ingestion so " +
+        "my record is not re-added after deletion."
       );
     }
     if (requestType === "opt_out" || requestType === "delete_and_opt_out") {
@@ -786,10 +1089,17 @@
     const idLines = [
       `- Full Name: ${name}`,
       `- Contact / Request Email: ${senderEmail || "(add email)"}`,
-      `- Residence: ${loc || "Virginia"}`,
     ];
-    if ((profile.phone || "").trim()) idLines.push(`- Phone: ${profile.phone.trim()}`);
-    if ((profile.date_of_birth || "").trim()) idLines.push(`- Date of Birth: ${profile.date_of_birth.trim()}`);
+    if (r.recordEmails.included) {
+      idLines.push(`- Email(s) to Search & Delete: ${r.recordEmails.raw.join(", ")}`);
+    }
+    idLines.push(`- Residence: ${loc || "Virginia"}`);
+    if (r.phone.included) idLines.push(`- Phone: ${r.phone.raw}`);
+    if (r.dob.included) idLines.push(`- Date of Birth: ${r.dob.raw}`);
+    const expForNotice = getExposure(broker.slug);
+    if (expForNotice.status !== "false_positive" && expForNotice.profile_url) {
+      idLines.push(`- Listing / Profile URL: ${expForNotice.profile_url}`);
+    }
 
     const subject = `VCDPA Privacy ${titleMap[requestType]} — ${name} (Virginia Resident)`;
     const body =
@@ -874,6 +1184,7 @@
         (exp.discovery_source ? `\n- **Discovery Source:** ${exp.discovery_source}` : "") +
         (exp.discovered_at ? `\n- **Date Discovered:** ${exp.discovered_at}` : "") +
         (exp.exposed_fields.length ? `\n- **Exposed Field Categories:** ${exp.exposed_fields.join(", ")}` : "") +
+        (exp.profile_url ? `\n- **Listing / Profile URL:** ${exp.profile_url}` : "") +
         (exp.evidence_note ? `\n- **Evidence Note:** ${exp.evidence_note}` : "")
       )
       : "";
@@ -1040,25 +1351,49 @@
   function renderBrokerSelector() {
     syncGeneratorVisibility();
     const list = filteredBrokers();
-    const totalEl = $("broker-total-count");
-    totalEl.textContent = `(${state.brokers.length})`;
+    renderFilterCounts();
 
     const sel = $("broker-select");
     sel.innerHTML = "";
     if (!list.length) {
       sel.appendChild(el("option", { value: "", text: "No matching brokers — import CSV/JSON below" }));
     } else {
-      if (!list.some((b) => b.slug === state.selectedBrokerSlug)) {
-        state.selectedBrokerSlug = list[0].slug;
-      }
+      const groups = [
+        { label: "Not Started", items: [] },
+        { label: "Draft", items: [] },
+        { label: "In Progress", items: [] },
+        { label: "Completed", items: [] },
+      ];
       list.forEach((b) => {
-        const tag = b.intake_method === "email_and_web_form" ? "Email + Portal"
-          : b.intake_method === "email" ? "Email"
-          : b.intake_method === "web_form" ? "Portal"
-          : "Manual";
-        const opt = el("option", { value: b.slug, text: `${b.name} — ${tag}` });
-        if (b.slug === state.selectedBrokerSlug) opt.selected = true;
-        sel.appendChild(opt);
+        const req = getLatestRequestForBroker(b.slug);
+        if (!req) groups[0].items.push({ broker: b, req });
+        else if (req.status === "draft") groups[1].items.push({ broker: b, req });
+        else if (["fulfilled", "suppressed", "not_found", "withdrawn"].includes(req.status)) groups[3].items.push({ broker: b, req });
+        else groups[2].items.push({ broker: b, req });
+      });
+
+      const activeGroups = groups.filter((g) => g.items.length > 0);
+      activeGroups.forEach((group) => {
+        group.items.sort((a, b) => a.broker.name.localeCompare(b.broker.name, undefined, { sensitivity: "base", numeric: true }));
+      });
+      if (!list.some((b) => b.slug === state.selectedBrokerSlug)) {
+        state.selectedBrokerSlug = activeGroups[0].items[0].broker.slug;
+      }
+      activeGroups.forEach((group) => {
+        const container = activeGroups.length > 1
+          ? el("optgroup", { label: `${group.label} (${group.items.length})` })
+          : sel;
+        group.items.forEach(({ broker: b, req }) => {
+          const tag = b.intake_method === "email_and_web_form" ? "Email + Portal"
+            : b.intake_method === "email" ? "Email"
+            : b.intake_method === "web_form" ? "Portal"
+            : "Manual";
+          const reqTag = formatOptionTrackerTag(req);
+          const opt = el("option", { value: b.slug, text: `${b.name} — ${tag}${reqTag ? ` [${reqTag}]` : ""}` });
+          if (b.slug === state.selectedBrokerSlug) opt.selected = true;
+          container.appendChild(opt);
+        });
+        if (container !== sel) sel.appendChild(container);
       });
     }
 
@@ -1073,7 +1408,7 @@
       external_ids: { ...b.external_ids },
       disclosures: { ...b.disclosures },
     }));
-    state.selectedBrokerSlug = state.brokers[0].slug;
+    state.selectedBrokerSlug = "";
     persistBrokers();
     $("import-details").open = false;
     renderBrokerSelector();
@@ -1104,20 +1439,75 @@
       badges.push(el("span", { class: "badge badge-amber", text: "sells to AI" }));
     }
 
-    const contactParts = [];
-    if (b.privacy_email) contactParts.push(`Email: ${b.privacy_email}`);
-    if (b.suppression_portal_url) contactParts.push(`Suppression Center: ${b.suppression_portal_url}`);
-    else if (b.opt_out_url) contactParts.push(`Portal: ${b.opt_out_url}`);
-    else if (b.dsar_portal_url) contactParts.push(`DSAR: ${b.dsar_portal_url}`);
-    if (!contactParts.length && b.mailing_address) contactParts.push(`Mail: ${b.mailing_address}`);
-
     box.appendChild(el("div", { class: "broker-summary-top" }, [
       el("span", { class: "broker-summary-name", text: b.name }),
       el("span", { class: "badge", text: (b.intake_method || "manual").replace(/_/g, " ") }),
     ]));
-    if (b.website) box.appendChild(el("div", { class: "broker-summary-line", text: b.website }));
-    if (contactParts.length) box.appendChild(el("div", { class: "broker-summary-line", text: contactParts.join("  •  ") }));
+    const contactRows = [];
+    if (b.website) {
+      contactRows.push(el("div", { class: "broker-meta-row" }, [
+        el("span", { class: "broker-meta-key", text: "Website" }),
+        el("a", { href: b.website, target: "_blank", rel: "noopener noreferrer", class: "broker-link", text: `${b.website} ↗` }),
+      ]));
+    }
+    if (b.privacy_email) {
+      contactRows.push(el("div", { class: "broker-meta-row" }, [
+        el("span", { class: "broker-meta-key", text: "Email" }),
+        el("a", { href: `mailto:${encodeURIComponent(b.privacy_email)}`, target: "_blank", rel: "noopener noreferrer", class: "broker-link", text: b.privacy_email }),
+      ]));
+    }
+    const portalLabel = b.suppression_portal_url ? "Suppression" : (b.opt_out_url ? "Portal" : (b.dsar_portal_url ? "DSAR" : ""));
+    const portalHref = b.suppression_portal_url || b.opt_out_url || b.dsar_portal_url;
+    if (portalHref) {
+      contactRows.push(el("div", { class: "broker-meta-row" }, [
+        el("span", { class: "broker-meta-key", text: portalLabel }),
+        el("a", { href: portalHref, target: "_blank", rel: "noopener noreferrer", class: "broker-link", text: `${portalHref} ↗` }),
+      ]));
+    }
+    if (exp.status !== "false_positive" && exp.profile_url) {
+      contactRows.push(el("div", { class: "broker-meta-row" }, [
+        el("span", { class: "broker-meta-key", text: "Listing" }),
+        el("a", { href: exp.profile_url, target: "_blank", rel: "noopener noreferrer", class: "broker-link", text: `${exp.profile_url} ↗` }),
+      ]));
+    }
+    if (!b.privacy_email && !portalHref && b.mailing_address) {
+      contactRows.push(el("div", { class: "broker-meta-row" }, [
+        el("span", { class: "broker-meta-key", text: "Mail" }),
+        el("span", { class: "broker-meta-val", text: b.mailing_address }),
+      ]));
+    }
+    if (contactRows.length) {
+      box.appendChild(el("div", { class: "broker-meta-rows" }, contactRows));
+    }
     if (badges.length) box.appendChild(el("div", { class: "mt-sm" }, badges));
+
+    const trackedReq = getLatestRequestForBroker(b.slug);
+    if (trackedReq) {
+      const overdue = isRequestOverdue(trackedReq);
+      const tone = overdue || trackedReq.status === "denied" || trackedReq.status === "ag_complaint_filed"
+        ? "status-danger"
+        : (trackedReq.status === "fulfilled" || trackedReq.status === "suppressed" || trackedReq.status === "not_found")
+          ? "status-ok"
+          : (trackedReq.status === "extended_45d" || trackedReq.status === "awaiting_verification" || trackedReq.status === "appealed")
+            ? "status-warn"
+            : trackedReq.status === "draft"
+              ? "status-draft"
+              : "";
+      const dueStr = trackedReq.due_date || trackedReq.appeal_due_date ? ` • Due ${formatDeadline(trackedReq)}` : "";
+      const refStr = trackedReq.portal_submission_ref ? ` • Ref: ${trackedReq.portal_submission_ref}` : "";
+      box.appendChild(el("div", { class: `broker-tracker-status${tone ? ` ${tone}` : ""}`, role: "status" }, [
+        el("span", { class: "broker-tracker-meta" }, [
+          el("span", { class: computeStatusBadgeClass(trackedReq.status, overdue), text: trackedReq.status.replace(/_/g, " ") }),
+          el("span", { text: `Request #${trackedReq.id}${dueStr}${refStr}` }),
+        ]),
+        el("button", {
+          class: "btn btn-outline btn-xs",
+          type: "button",
+          text: "Manage Request →",
+          onclick: () => openRequestModal(trackedReq.id),
+        }),
+      ]));
+    }
 
     if (b.parent_controller_slug) {
       const parent = state.brokers.find((x) => x.slug === b.parent_controller_slug);
@@ -1156,6 +1546,19 @@
     });
     const showDetails = exp.status === "confirmed";
     $("triage-details-fields").classList.toggle("hidden", !showDetails);
+    $("triage-profile-url-row").classList.toggle("hidden", exp.status === "false_positive");
+    const urlInput = $("triage-profile-url");
+    if (document.activeElement !== urlInput) {
+      urlInput.value = exp.profile_url || "";
+    }
+    const urlOpen = $("triage-profile-url-open");
+    if (exp.profile_url) {
+      urlOpen.href = exp.profile_url;
+      urlOpen.classList.remove("hidden");
+    } else {
+      urlOpen.href = "#";
+      urlOpen.classList.add("hidden");
+    }
     document.querySelectorAll("#exposed-field-tags .tag-btn").forEach((btn) => {
       btn.classList.toggle("active", (exp.exposed_fields || []).includes(btn.dataset.field));
     });
@@ -1170,6 +1573,7 @@
     } else {
       list.forEach((b) => {
         const exp = getExposure(b.slug);
+        const trackedReq = getLatestRequestForBroker(b.slug);
         const cb = el("input", {
           type: "checkbox",
           onchange: (e) => {
@@ -1179,8 +1583,20 @@
           },
         });
         cb.checked = state.batchSelected.has(b.slug);
-        const badgeText = exp.status === "false_positive" ? "false positive" : (exp.status === "confirmed" ? "confirmed" : b.intake_method.replace(/_/g, " "));
-        const badgeCls = exp.status === "false_positive" ? "badge badge-red" : (exp.status === "confirmed" ? "badge badge-emerald" : "badge");
+        const badgeText = trackedReq
+          ? trackedReq.status.replace(/_/g, " ")
+          : exp.status === "false_positive"
+            ? "false positive"
+            : exp.status === "confirmed"
+              ? "confirmed"
+              : b.intake_method.replace(/_/g, " ");
+        const badgeCls = trackedReq
+          ? computeStatusBadgeClass(trackedReq.status, isRequestOverdue(trackedReq))
+          : exp.status === "false_positive"
+            ? "badge badge-red"
+            : exp.status === "confirmed"
+              ? "badge badge-emerald"
+              : "badge";
         container.appendChild(
           el("label", { class: "batch-item" }, [
             el("span", { class: "check-label" }, [cb, el("span", { text: b.name })]),
@@ -1271,23 +1687,165 @@
     }
   }
 
+  let lastNotesSlug = "";
+
+  function renderPortalWorkflow(bundle, portalUrl) {
+    const panel = $("portal-workflow-panel");
+    const chipsBox = $("portal-quick-copy-chips");
+    const strictNote = $("portal-strict-note");
+    if (!bundle || !portalUrl) {
+      panel.classList.add("hidden");
+      chipsBox.innerHTML = "";
+      strictNote.classList.add("hidden");
+      return;
+    }
+
+    const p = state.profile;
+    const r = resolveOptionalIdentifiers(p, bundle.broker, bundle.senderEmail);
+    const items = [];
+    const name = (p.full_name || "").trim();
+    const city = (p.city || "").trim();
+    const st = (p.state || "VA").trim().toUpperCase();
+    const zip = (p.zip_code || "").trim();
+
+    if (name) items.push({ label: "Name", value: name });
+    if (bundle.senderEmail) items.push({ label: "Email", value: bundle.senderEmail });
+    if (city) items.push({ label: "City", value: city });
+    if (city) items.push({ label: "Location", value: [city, st, zip].filter(Boolean).join(", ") });
+    if (zip) items.push({ label: "ZIP", value: zip });
+    if (r.street.included) items.push({ label: "Street", value: r.street.raw });
+    if (r.phone.included) items.push({ label: "Phone", value: r.phone.raw });
+    if (r.dob.included) items.push({ label: "DOB", value: r.dob.raw });
+    if (r.recordEmails.included) items.push({ label: "Record Email(s)", value: r.recordEmails.raw.join(", ") });
+    if (r.exp.status !== "false_positive" && r.exp.profile_url) {
+      items.push({ label: "Profile URL", value: r.exp.profile_url });
+    }
+
+    chipsBox.innerHTML = "";
+    if (!items.length) {
+      chipsBox.appendChild(el("span", { class: "muted-xs", text: "Fill Step 2 identity fields to unlock one-click copy chips." }));
+    } else {
+      items.forEach(({ label, value }) => {
+        const chip = el("button", {
+          type: "button",
+          class: "copy-chip",
+          title: `Copy ${label}: ${value}`,
+          "data-copy-label": label,
+          onclick: async () => {
+            const ok = await copyText(value, `${label} copied to clipboard.`);
+            if (ok) {
+              chip.classList.add("copied");
+              const valSpan = chip.querySelector(".copy-chip-val");
+              if (valSpan) valSpan.textContent = "✓ Copied";
+              setTimeout(() => {
+                chip.classList.remove("copied");
+                if (valSpan) valSpan.textContent = value;
+              }, 1200);
+            }
+          },
+        }, [
+          el("span", { class: "copy-chip-label", text: label }),
+          el("span", { class: "copy-chip-val", text: value }),
+        ]);
+        chipsBox.appendChild(chip);
+      });
+    }
+
+    const omittedCount = [r.street, r.phone, r.dob, r.recordEmails].filter((f) => {
+      const hasVal = Array.isArray(f.raw) ? f.raw.length > 0 : Boolean(f.raw);
+      return hasVal && !f.included;
+    }).length;
+    if (omittedCount > 0) {
+      strictNote.textContent = `Strict mode hid ${omittedCount} unconfirmed field${omittedCount === 1 ? "" : "s"}`;
+      strictNote.classList.remove("hidden");
+    } else {
+      strictNote.classList.add("hidden");
+    }
+
+    const fineRef = $("portal-submission-ref").value;
+    const inlineRef = $("portal-inline-ref");
+    if (document.activeElement !== inlineRef && inlineRef.value !== fineRef) {
+      inlineRef.value = fineRef;
+    }
+
+    panel.classList.remove("hidden");
+  }
+
+  function renderBrokerNotes(broker, portalUrl) {
+    const box = $("broker-notes-box");
+    const content = $("broker-notes-content");
+    const notes = broker ? String(broker.notes || "").trim() : "";
+    if (!notes) {
+      box.classList.add("hidden");
+      content.textContent = "";
+      lastNotesSlug = broker ? broker.slug : "";
+      return;
+    }
+    content.textContent = notes;
+    box.classList.remove("hidden");
+    if (broker.slug !== lastNotesSlug) {
+      box.open = Boolean(!broker.privacy_email && portalUrl);
+      lastNotesSlug = broker.slug;
+    }
+  }
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const COPY_ICON_D = "M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3";
+  const CHECK_ICON_D = "M5 13l4 4L19 7";
+
+  function makeSvgIcon(pathD, size = 14) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("stroke-linecap", "round");
+    p.setAttribute("stroke-linejoin", "round");
+    p.setAttribute("stroke-width", "2");
+    p.setAttribute("d", pathD);
+    svg.appendChild(p);
+    return svg;
+  }
+
+  function flashCopyIcon(btn, ok) {
+    if (!ok) return;
+    btn.classList.add("copied");
+    btn.replaceChildren(makeSvgIcon(CHECK_ICON_D));
+    setTimeout(() => {
+      btn.classList.remove("copied");
+      btn.replaceChildren(makeSvgIcon(COPY_ICON_D));
+    }, 1200);
+  }
+
   function updateLivePreview() {
     const isVa = (state.profile.state || "VA").trim().toUpperCase() === "VA";
     $("va-state-warning").classList.toggle("hidden", isVa);
     $("request-type-field").classList.toggle("hidden", state.noticeMode === "followup" || state.noticeMode === "appeal");
 
     const bundle = getCurrentPreviewBundle();
+    renderAliasRecommendation(bundle ? bundle.broker : null);
+    renderOptionalFieldBadges(state.profile, bundle ? bundle.broker : null, bundle ? bundle.senderEmail : "");
+    const exportActions = $("export-actions");
     if (!bundle) {
       $("sender-preview-text").textContent = buildSenderEmail(state.profile, null) || "—";
       $("deadline-badge").textContent = "IMPORT BROKERS TO START";
       $("deadline-badge").className = "mono-badge";
       $("preview-meta").innerHTML = "";
       $("preview-meta").classList.add("hidden");
+      $("preview-body-toolbar").classList.add("hidden");
+      renderPortalWorkflow(null, "");
+      renderBrokerNotes(null, "");
+      $("manual-lookup-banner").classList.add("hidden");
       $("disclosure-warnings").classList.add("hidden");
       $("preview-empty-state").classList.remove("hidden");
       $("live-preview-output").classList.add("hidden");
       $("live-preview-output").textContent = "";
+      exportActions.classList.remove("portal-only-mode");
       const mailtoBtn = $("mailto-btn");
+      mailtoBtn.classList.remove("hidden");
       mailtoBtn.href = "#";
       mailtoBtn.setAttribute("aria-disabled", "true");
       mailtoBtn.style.pointerEvents = "none";
@@ -1301,6 +1859,7 @@
     }
 
     $("preview-meta").classList.remove("hidden");
+    $("preview-body-toolbar").classList.remove("hidden");
     $("preview-empty-state").classList.add("hidden");
     $("live-preview-output").classList.remove("hidden");
     $("copy-btn").disabled = false;
@@ -1314,18 +1873,99 @@
 
     const meta = $("preview-meta");
     meta.innerHTML = "";
+    const makeCopyBtn = (label, copyValue) => {
+      if (!copyValue) return el("span", {});
+      const btn = el("button", {
+        type: "button",
+        class: "meta-copy-btn",
+        title: `Copy ${label}`,
+        "aria-label": `Copy ${label}`,
+        "data-meta-copy": label.toLowerCase(),
+        onclick: async () => {
+          const ok = await copyText(copyValue, `${label} copied to clipboard.`);
+          flashCopyIcon(btn, ok);
+        },
+      }, [makeSvgIcon(COPY_ICON_D)]);
+      return btn;
+    };
     meta.appendChild(el("div", { class: "meta-row" }, [
       el("span", { class: "meta-key", text: "To" }),
       el("span", { class: "meta-val", text: bundle.broker.privacy_email || "(web portal / manual — no email on file)" }),
+      makeCopyBtn("To", bundle.broker.privacy_email || ""),
     ]));
     meta.appendChild(el("div", { class: "meta-row" }, [
       el("span", { class: "meta-key", text: "From" }),
       el("span", { class: "meta-val", text: `${state.profile.full_name || "Consumer"} <${bundle.senderEmail || ""}>` }),
+      makeCopyBtn("From", bundle.senderEmail || ""),
     ]));
     meta.appendChild(el("div", { class: "meta-row" }, [
       el("span", { class: "meta-key", text: "Subject" }),
       el("span", { class: "meta-val", text: bundle.subject }),
+      makeCopyBtn("Subject", bundle.subject),
     ]));
+    const bodyLabel = state.noticeMode === "ag_packet"
+      ? (state.exportFormat === "json" ? "AG Complaint Packet (JSON)" : "AG Complaint Packet (Markdown)")
+      : "Message Body";
+    const bodyToolbarLabel = $("preview-body-toolbar").querySelector(".preview-body-label");
+    if (bodyToolbarLabel) bodyToolbarLabel.textContent = bodyLabel;
+
+    const portalUrl = bundle.broker.suppression_portal_url || bundle.broker.opt_out_url || bundle.broker.dsar_portal_url;
+    renderPortalWorkflow(bundle, portalUrl);
+    renderBrokerNotes(bundle.broker, portalUrl);
+
+    const isManualOnly = !bundle.broker.privacy_email && !portalUrl;
+    const manualBanner = $("manual-lookup-banner");
+    manualBanner.innerHTML = "";
+    if (isManualOnly) {
+      const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(`${bundle.broker.name} privacy opt out delete request`)}`;
+      const actions = [];
+      if (bundle.broker.website) {
+        actions.push(el("a", {
+          class: "btn btn-outline btn-xs",
+          href: bundle.broker.website,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "Visit Website ↗",
+        }));
+      }
+      actions.push(el("a", {
+        class: "btn btn-outline btn-xs",
+        href: searchUrl,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        text: "Search Opt-Out ↗",
+      }));
+      if (bundle.broker.mailing_address) {
+        actions.push(el("button", {
+          class: "btn btn-outline btn-xs",
+          type: "button",
+          text: "Copy Mailing Address",
+          onclick: () => copyText(bundle.broker.mailing_address, "Mailing address copied."),
+        }));
+      }
+      actions.push(el("button", {
+        class: "btn btn-secondary btn-xs",
+        type: "button",
+        text: "Import Registry to Enrich",
+        onclick: () => {
+          const det = $("import-details");
+          det.open = true;
+          det.scrollIntoView({ behavior: "smooth", block: "center" });
+        },
+      }));
+
+      manualBanner.appendChild(el("div", { class: "manual-banner-head", text: "No Email or Opt-Out Portal on File" }));
+      manualBanner.appendChild(el("p", {
+        text: "Exposure scans intentionally leave unverified contact emails/URLs blank so LLMs don't invent them. Also import Optery Directory JSON (best people-search & email coverage), markramm JSON, or CA CPPA CSV to fill in verified contact details automatically — or copy/print this notice for postal mail.",
+      }));
+      if (bundle.broker.mailing_address) {
+        manualBanner.appendChild(el("div", { class: "manual-address", text: `Mailing Address: ${bundle.broker.mailing_address}` }));
+      }
+      manualBanner.appendChild(el("div", { class: "manual-banner-actions" }, actions));
+      manualBanner.classList.remove("hidden");
+    } else {
+      manualBanner.classList.add("hidden");
+    }
 
     const warnBox = $("disclosure-warnings");
     warnBox.innerHTML = "";
@@ -1340,24 +1980,32 @@
     $("live-preview-output").textContent = bundle.previewText;
 
     const mailtoBtn = $("mailto-btn");
+    const portalBtn = $("portal-link-btn");
+    const isPortalOnly = !bundle.broker.privacy_email && Boolean(portalUrl);
+    exportActions.classList.toggle("portal-only-mode", isPortalOnly);
+
     if (bundle.broker.privacy_email) {
+      mailtoBtn.classList.remove("hidden");
       mailtoBtn.href = buildMailtoUrl(bundle.broker.privacy_email, bundle.subject, bundle.body);
       mailtoBtn.removeAttribute("aria-disabled");
       mailtoBtn.style.pointerEvents = "";
       mailtoBtn.style.opacity = "";
+    } else if (isPortalOnly) {
+      mailtoBtn.classList.add("hidden");
+      mailtoBtn.href = "#";
+      mailtoBtn.setAttribute("aria-disabled", "true");
     } else {
+      mailtoBtn.classList.remove("hidden");
       mailtoBtn.href = "#";
       mailtoBtn.setAttribute("aria-disabled", "true");
       mailtoBtn.style.pointerEvents = "none";
       mailtoBtn.style.opacity = "0.5";
     }
 
-    const portalUrl = bundle.broker.suppression_portal_url || bundle.broker.opt_out_url || bundle.broker.dsar_portal_url;
-    const portalBtn = $("portal-link-btn");
     if (portalUrl) {
       portalBtn.href = portalUrl;
       portalBtn.textContent = bundle.broker.suppression_portal_url ? "Open Suppression Center Portal ↗" : "Open Broker Opt-Out Portal ↗";
-      portalBtn.classList.remove("hidden");
+      portalBtn.className = isPortalOnly ? "btn btn-primary btn-full" : "btn btn-subtle btn-sm btn-full";
     } else {
       portalBtn.classList.add("hidden");
     }
@@ -1493,7 +2141,59 @@
 
     persistRequests();
     showToast(`Saved ${added} request${added === 1 ? "" : "s"} to local tracker.`);
+    renderBrokerSelector();
     renderTracker();
+  }
+
+  function saveAndMarkPortalSent() {
+    if (!validateRequiredProfile()) return;
+    const broker = getSelectedBroker();
+    if (!broker) {
+      showToast("Select a broker first.", true);
+      return;
+    }
+    const portalRef = ($("portal-inline-ref").value || $("portal-submission-ref").value || "").trim();
+    const note = ($("tracker-note").value || "").trim();
+    const now = new Date().toISOString();
+    const senderEmail = buildSenderEmail(state.profile, broker);
+    const rendered = renderInitialNotice(state.profile, broker, state.requestType, senderEmail);
+    const req = {
+      id: nextRequestId(),
+      broker_slug: broker.slug,
+      broker_name: broker.name,
+      broker_snapshot: { ...broker },
+      request_type: state.requestType,
+      status: "draft",
+      channel: "web_form",
+      portal_submission_ref: portalRef,
+      sender_email: senderEmail,
+      recipient: broker.privacy_email || "",
+      subject: rendered.subject,
+      body: rendered.body,
+      created_at: now,
+      sent_at: null,
+      due_date: null,
+      extended: false,
+      appeal_sent_at: null,
+      appeal_due_date: null,
+      events: [{
+        timestamp: now,
+        event_type: "created",
+        from_status: "",
+        to_status: "draft",
+        note: note || (portalRef ? `Portal ref: ${portalRef}` : "Logged via portal workflow."),
+      }],
+    };
+    const transitionNote = portalRef ? `Submitted via web portal (ref: ${portalRef})` : "Submitted via web portal";
+    applySingleTransition(req, "sent", transitionNote);
+    state.requests.unshift(req);
+    persistRequests();
+    $("portal-inline-ref").value = "";
+    $("portal-submission-ref").value = "";
+    renderBrokerSelector();
+    updateLivePreview();
+    renderTracker();
+    showToast(`Logged portal submission for ${broker.name} — 45-day clock started (due ${req.due_date}).`);
   }
 
   function applySingleTransition(req, newStatus, note = "") {
@@ -1539,6 +2239,7 @@
     }
     persistRequests();
     showToast(`Request #${req.id} updated to ${newStatus.replace(/_/g, " ")}.`);
+    renderBrokerSelector();
     renderTracker();
     openRequestModal(req.id);
   }
@@ -1738,6 +2439,8 @@
       actions.push(el("a", {
         class: "btn btn-primary btn-xs",
         href: buildMailtoUrl(req.recipient, req.subject, req.body),
+        target: "_blank",
+        rel: "noopener noreferrer",
         text: "Open in Mail App",
       }));
       actions.push(el("button", {
@@ -1831,6 +2534,7 @@
           state.requests = state.requests.filter((r) => r.id !== req.id);
           persistRequests();
           $("request-modal").classList.add("hidden");
+          renderBrokerSelector();
           renderTracker();
           showToast(`Deleted request #${req.id}.`);
         },
@@ -1872,7 +2576,8 @@
         });
       }
       const expMsg = summary.exposuresImported ? ` • ${summary.exposuresImported} triage record(s)` : "";
-      statusBox.textContent = `Imported ${sourceLabel} (${result.source})\n+${summary.inserted} new • ${summary.updated} merged • ${summary.total} total${expMsg}`;
+      const enrichMsg = summary.selectedEnriched ? " • Current broker enriched!" : "";
+      statusBox.textContent = `Imported ${sourceLabel} (${result.source})\n+${summary.inserted} new • ${summary.updated} merged • ${summary.total} total${expMsg}${enrichMsg}`;
       if (!hadBrokers) {
         $("import-details").open = false;
       }
@@ -1880,7 +2585,8 @@
       else $("paste-import-textarea").value = "";
       renderBrokerSelector();
       updateLivePreview();
-      showToast(`Imported: +${summary.inserted} new, ${summary.updated} merged (${summary.total} total)${expMsg}`);
+      renderTracker();
+      showToast(`Imported: +${summary.inserted} new, ${summary.updated} merged (${summary.total} total)${expMsg}${enrichMsg}`);
     } catch (err) {
       statusBox.classList.add("error");
       statusBox.textContent = `Import failed: ${err.message}`;
@@ -1904,6 +2610,8 @@
     $("profile-street").value = state.profile.street_address || "";
     $("profile-phone").value = state.profile.phone || "";
     $("profile-dob").value = state.profile.date_of_birth || "";
+    $("profile-record-emails").value = state.profile.record_emails || "";
+    $("strict-optional-fields").checked = state.profile.strict_optional_fields !== false;
     $("alias-domain").value = state.profile.alias_domain || "";
     $("alias-override").value = state.profile.sender_email_override || "";
     $("override-plus-alias").checked = Boolean(state.profile.override_plus_alias);
@@ -1943,6 +2651,7 @@
         const b = getSelectedBroker();
         if (!b) return;
         updateExposure(b.slug, { status: btn.dataset.triage });
+        renderFilterCounts();
         renderSelectedBrokerCard();
         renderBatchList(filteredBrokers());
         updateLivePreview();
@@ -1968,6 +2677,23 @@
       const b = getSelectedBroker();
       if (!b) return;
       updateExposure(b.slug, { evidence_note: e.target.value });
+      updateLivePreview();
+    });
+
+    $("triage-profile-url").addEventListener("input", (e) => {
+      const b = getSelectedBroker();
+      if (!b) return;
+      const safeUrl = normalizeUrl(e.target.value);
+      updateExposure(b.slug, { profile_url: safeUrl });
+      const urlOpen = $("triage-profile-url-open");
+      if (safeUrl) {
+        urlOpen.href = safeUrl;
+        urlOpen.classList.remove("hidden");
+      } else {
+        urlOpen.href = "#";
+        urlOpen.classList.add("hidden");
+      }
+      renderSelectedBrokerCard();
       updateLivePreview();
     });
 
@@ -2057,7 +2783,9 @@
       const list = filteredBrokers();
       list.forEach((b) => {
         if (e.target.checked) {
-          if (getExposure(b.slug).status !== "false_positive") state.batchSelected.add(b.slug);
+          if (getExposure(b.slug).status !== "false_positive" && !getLatestRequestForBroker(b.slug)) {
+            state.batchSelected.add(b.slug);
+          }
         } else {
           state.batchSelected.delete(b.slug);
         }
@@ -2111,6 +2839,8 @@
     bindProfileInput("profile-street", "street_address");
     bindProfileInput("profile-phone", "phone");
     bindProfileInput("profile-dob", "date_of_birth");
+    bindProfileInput("profile-record-emails", "record_emails");
+    bindProfileInput("strict-optional-fields", "strict_optional_fields", true);
     bindProfileInput("alias-domain", "alias_domain");
     bindProfileInput("alias-override", "sender_email_override");
     bindProfileInput("override-plus-alias", "override_plus_alias", true);
@@ -2123,7 +2853,19 @@
         updateLivePreview();
       });
     });
-    $("portal-submission-ref").addEventListener("input", updateLivePreview);
+    $("portal-submission-ref").addEventListener("input", () => {
+      if ($("portal-inline-ref").value !== $("portal-submission-ref").value) {
+        $("portal-inline-ref").value = $("portal-submission-ref").value;
+      }
+      updateLivePreview();
+    });
+    $("portal-inline-ref").addEventListener("input", () => {
+      if ($("portal-submission-ref").value !== $("portal-inline-ref").value) {
+        $("portal-submission-ref").value = $("portal-inline-ref").value;
+      }
+      updateLivePreview();
+    });
+    $("portal-mark-sent-btn").addEventListener("click", saveAndMarkPortalSent);
 
     $("request-type-select").addEventListener("change", (e) => {
       state.requestType = e.target.value;
@@ -2155,11 +2897,14 @@
       state.profile.street_address = "";
       state.profile.phone = "";
       state.profile.date_of_birth = "";
+      state.profile.record_emails = "";
       $("profile-street").value = "";
       $("profile-phone").value = "";
       $("profile-dob").value = "";
+      $("profile-record-emails").value = "";
       $("appeal-reason").value = "";
       $("portal-submission-ref").value = "";
+      $("portal-inline-ref").value = "";
       $("tracker-note").value = "";
       state.profile.sender_email_override = "";
       $("alias-override").value = "";
@@ -2202,6 +2947,15 @@
         $("copy-label").textContent = "Copied!";
         setTimeout(() => { $("copy-label").textContent = "Copy to Clipboard"; }, 1800);
       }
+    });
+
+    $("copy-preview-body-btn").addEventListener("click", async () => {
+      const bundle = getCurrentPreviewBundle();
+      if (!bundle) return;
+      const btn = $("copy-preview-body-btn");
+      const label = state.noticeMode === "ag_packet" ? "Packet copied to clipboard." : "Message body copied to clipboard.";
+      const ok = await copyText(bundle.previewText, label);
+      flashCopyIcon(btn, ok);
     });
 
     $("download-btn").addEventListener("click", () => {
@@ -2270,6 +3024,7 @@
         else skipped += 1;
       });
       persistRequests();
+      renderBrokerSelector();
       renderTracker();
       const skipMsg = skipped ? ` (${skipped} skipped — invalid transition)` : "";
       showToast(`Updated ${updated} request(s) to ${targetStatus.replace(/_/g, " ")}${skipMsg}.`, updated === 0 && skipped > 0);
@@ -2287,6 +3042,7 @@
       state.requests = state.requests.filter((r) => !state.trackerSelected.has(r.id));
       state.trackerSelected.clear();
       persistRequests();
+      renderBrokerSelector();
       renderTracker();
       showToast(`Deleted ${count} request(s).`);
     });
@@ -2601,7 +3357,7 @@
 
   function openResetModal() {
     $("reset-count-brokers").textContent = `${state.brokers.length} broker${state.brokers.length === 1 ? "" : "s"}`;
-    const expCount = Object.values(state.exposures).filter((e) => e && (e.status !== "unreviewed" || e.evidence_note || (e.exposed_fields || []).length)).length;
+    const expCount = Object.values(state.exposures).filter((e) => e && (e.status !== "unreviewed" || e.evidence_note || e.profile_url || (e.exposed_fields || []).length)).length;
     $("reset-count-exposures").textContent = `${expCount} record${expCount === 1 ? "" : "s"}`;
     $("reset-count-requests").textContent = `${state.requests.length} request${state.requests.length === 1 ? "" : "s"}`;
     const hasProfile = Boolean(state.profile.full_name || state.profile.email || state.profile.city || state.profile.sender_email_override || state.profile.alias_domain);
@@ -2667,6 +3423,7 @@
       state.agFormat = "md";
       $("appeal-reason").value = "";
       $("portal-submission-ref").value = "";
+      $("portal-inline-ref").value = "";
       $("tracker-note").value = "";
       populateProfileInputs();
       cleared.push("profile");
@@ -2870,6 +3627,18 @@
       if (tourState.index > 0) { tourState.index -= 1; renderTourStep(); }
     }
   });
+
+  function syncFilterChipsUi() {
+    document.querySelectorAll("#intake-chips .chip").forEach((c) => {
+      c.classList.toggle("active", (c.dataset.filter || "all") === state.activeFilter);
+    });
+  }
+
+  // On load, jump straight to Confirmed when there are untracked confirmed brokers
+  if (state.brokers.some((b) => !getLatestRequestForBroker(b.slug) && getExposure(b.slug).status === "confirmed")) {
+    state.activeFilter = "confirmed";
+  }
+  syncFilterChipsUi();
 
   renderBrokerSelector();
   updateTrackerBadge();

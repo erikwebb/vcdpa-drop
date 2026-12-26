@@ -177,6 +177,24 @@ test("verified external registry download links are present", () => {
   assert.ok(html.includes('id="copy-community-stats-btn"'), "Missing anonymized community stats button");
   assert.ok(html.includes('id="hb638-modal"'), "Missing HB 638 email composer modal");
   assert.ok(html.includes('id="open-hb638-email-btn"'), "Missing Send an Email button on HB 638 banner");
+  assert.ok(html.includes('id="profile-record-emails"'), "Missing Record Email(s) to Delete input");
+  assert.ok(html.includes('id="alias-recommendation"'), "Missing triage-aware alias recommendation banner");
+  assert.ok(html.includes('id="strict-optional-fields"'), "Missing strict optional fields toggle");
+  assert.ok(html.includes('id="manual-lookup-banner"'), "Missing prominent manual-only broker banner");
+  assert.ok(html.includes('id="portal-workflow-panel"'), "Missing portal quick-copy & inline submission panel");
+  assert.ok(html.includes('id="portal-inline-ref"'), "Missing inline portal reference input");
+  assert.ok(html.includes('id="portal-mark-sent-btn"'), "Missing inline Save & Mark Sent (45d) button");
+  assert.ok(html.includes('id="broker-notes-box"'), "Missing collapsible Broker Opt-Out Tips box");
+  assert.ok(js.includes("function resolveOptionalIdentifiers("), "Missing resolveOptionalIdentifiers helper");
+  assert.ok(js.includes("function renderPortalWorkflow("), "Missing renderPortalWorkflow helper");
+  assert.ok(js.includes("function saveAndMarkPortalSent("), "Missing saveAndMarkPortalSent helper");
+  assert.ok(js.includes("remains deleted"), "Missing ongoing suppression wording");
+  assert.ok(js.includes("re-added after deletion"), "Missing future re-ingestion suppression wording");
+  assert.match(html, /id="mailto-btn"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/, "mailto-btn must open in new window/tab");
+  assert.match(html, /id="hb638-mailto-btn"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/, "hb638-mailto-btn must open in new window/tab");
+  assert.ok(js.includes("function parseRecordEmails("), "Missing parseRecordEmails helper");
+  assert.ok(js.includes("function getAliasRecommendation("), "Missing getAliasRecommendation helper");
+  assert.ok(js.includes("function getDisclosureWarnings("), "Missing getDisclosureWarnings helper");
 });
 
 test("GitHub Sponsors links and FUNDING.yml are wired cleanly", () => {

@@ -403,4 +403,295 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#tracker-count-badge")).toHaveText("4");
     await expect(page.locator("#tracker-bulk-bar")).toBeHidden();
   });
+
+  test("triage-aware alias recommendation and Record Email(s) to Delete", async ({ page }) => {
+    await expect(page.locator("#tour-layer")).toBeVisible();
+    await page.click("#tour-skip-btn");
+
+    // Import 3 brokers: unreviewed, confirmed without email, confirmed with capitalized "Email_Address", and false_positive
+    const payload = JSON.stringify([
+      { name: "Cold Broker Inc", website: "https://cold.example" },
+      {
+        name: "Address Only Broker",
+        website: "https://addr-only.example",
+        exposure_status: "confirmed",
+        exposed_fields: ["street_address", "phone"],
+      },
+      {
+        name: "Email Exposed Broker",
+        website: "https://email-exposed.example",
+        exposure_status: "confirmed",
+        exposed_fields: ["Email Address"],
+      },
+      {
+        name: "Wrong Match Broker",
+        website: "https://wrong.example",
+        exposure_status: "false_positive",
+      },
+    ]);
+    await page.fill("#hero-paste-textarea", payload);
+    await page.click("#hero-import-btn");
+    await expect(page.locator("#generator-workspace")).toBeVisible();
+
+    await page.fill("#profile-name", "Pat Tester");
+    await page.fill("#profile-email", "pat@example.com");
+    await page.fill("#profile-city", "Richmond");
+
+    // Confirm recommendation sits ABOVE the strategy picker
+    const recBox = await page.locator("#alias-recommendation").boundingBox();
+    const pickerBox = await page.locator("#alias-mode-group").boundingBox();
+    expect(recBox && pickerBox && recBox.y < pickerBox.y, "Recommendation banner must appear above strategy picker").toBe(true);
+
+    // 1. Unreviewed -> recommends alias, warns on Primary with quick Switch button
+    await page.selectOption("#broker-select", "cold-example");
+    await expect(page.locator("#alias-recommendation")).toContainText("avoid giving your primary email to an unverified broker");
+    await page.click('#alias-mode-group button[data-alias-mode="primary"]');
+    await expect(page.locator("#disclosure-warnings")).toContainText("avoid giving a broker a new identifier");
+    await page.click('#alias-recommendation button:has-text("Switch to +alias")');
+    await expect(page.locator('#alias-mode-group button[data-alias-mode="plus"]')).toHaveClass(/active/);
+
+    // 2. Confirmed WITHOUT email tag -> still recommends alias
+    await page.selectOption("#broker-select", "addr-only-example");
+    await expect(page.locator("#alias-recommendation")).toContainText("email isn't tagged as exposed");
+    await page.click('#alias-mode-group button[data-alias-mode="primary"]');
+    await expect(page.locator("#disclosure-warnings")).toContainText("avoid giving a broker a new identifier");
+
+    // Toggle email tag ON -> flips live to emerald "Primary is fine here" + softened warning
+    await page.click('#exposed-field-tags button[data-field="email"]');
+    await expect(page.locator("#alias-recommendation")).toHaveClass(/rec-ok/);
+    await expect(page.locator("#alias-recommendation")).toContainText("Email confirmed exposed — Primary is fine here");
+    await expect(page.locator("#disclosure-warnings")).toContainText("already confirmed exposed");
+    await expect(page.locator("#disclosure-warnings")).not.toContainText("avoid giving a broker a new identifier");
+
+    // 3. Imported "Email Address" normalizes to email -> emerald recommendation + Use Primary button
+    await page.click('#alias-mode-group button[data-alias-mode="plus"]');
+    await page.selectOption("#broker-select", "email-exposed-example");
+    await expect(page.locator("#alias-recommendation")).toHaveClass(/rec-ok/);
+    await expect(page.locator('#exposed-field-tags button[data-field="email"]')).toHaveClass(/active/);
+    await page.click('#alias-recommendation button:has-text("Use Primary")');
+    await expect(page.locator('#alias-mode-group button[data-alias-mode="primary"]')).toHaveClass(/active/);
+
+    // 4. False positive -> red skip recommendation and warning
+    await page.selectOption("#broker-select", "wrong-example");
+    await expect(page.locator("#alias-recommendation")).toHaveClass(/rec-skip/);
+    await expect(page.locator("#alias-recommendation")).toContainText("skip sending");
+    await expect(page.locator("#disclosure-warnings")).toContainText("Marked False Positive");
+
+    // 5. Strict exposure-matched optional identifiers & Record Email(s) to Delete
+    await page.selectOption("#broker-select", "email-exposed-example");
+    await page.click('#alias-mode-group button[data-alias-mode="override"]');
+    await page.fill("#alias-override", "masked-reply@fastmail.fm");
+    await expect(page.locator("#strict-optional-fields")).toBeChecked();
+    await expect(page.locator("#disclosure-warnings")).toContainText("Match tip: This broker exposes Record Email(s) to Delete");
+
+    await page.locator('details.accordion:has(#profile-record-emails) > summary').click();
+    await expect(page.locator("#profile-record-emails")).toHaveAttribute("data-field-state", "nudge");
+    await page.locator("#profile-record-emails").fill("masked-reply@fastmail.fm, pat@example.com, old-email@example.com");
+
+    const preview = await page.locator("#live-preview-output").textContent();
+    expect(preview).toContain("Contact / Request Email: masked-reply@fastmail.fm");
+    expect(preview).toContain("Email(s) to Search & Delete: pat@example.com, old-email@example.com");
+    await expect(page.locator("#profile-record-emails")).toHaveAttribute("data-field-state", "included");
+    await expect(page.locator("#disclosure-warnings")).not.toContainText("isn't tagged as exposed");
+
+    // On addr-only-example (email tag was turned ON in step 2; toggle it back OFF to verify strict omission)
+    await page.selectOption("#broker-select", "addr-only-example");
+    await expect(page.locator("#profile-record-emails")).toHaveAttribute("data-field-state", "included");
+    await page.click('#exposed-field-tags button[data-field="email"]');
+    const addrPreviewBefore = await page.locator("#live-preview-output").textContent();
+    expect(addrPreviewBefore).not.toContain("Email(s) to Search & Delete:");
+    await expect(page.locator("#profile-record-emails")).toHaveAttribute("data-field-state", "omitted");
+    await expect(page.locator("#profile-phone")).toHaveAttribute("data-field-state", "nudge");
+    await expect(page.locator("#disclosure-warnings")).toContainText("Street Address, Phone");
+
+    await page.fill("#profile-phone", "804-555-0199");
+    const addrPreviewAfter = await page.locator("#live-preview-output").textContent();
+    expect(addrPreviewAfter).toContain("Phone: 804-555-0199");
+    await expect(page.locator("#profile-phone")).toHaveAttribute("data-field-state", "included");
+    await expect(page.locator("#profile-phone")).toHaveCSS("border-left-width", "3px");
+    await expect(page.locator("#profile-phone")).toHaveCSS("border-left-color", "rgb(5, 150, 105)");
+    await expect(page.locator("#disclosure-warnings")).not.toContainText("Phone number is included");
+
+    // On cold-example (unreviewed), strict mode automatically omits Phone
+    await page.selectOption("#broker-select", "cold-example");
+    expect(await page.locator("#live-preview-output").textContent()).not.toContain("Phone: 804-555-0199");
+    await expect(page.locator("#profile-phone")).toHaveAttribute("data-field-state", "omitted");
+    await expect(page.locator("#profile-phone")).toHaveCSS("border-top-style", "dashed");
+
+    // Turning strict mode OFF includes Phone everywhere and restores the warning
+    await page.uncheck("#strict-optional-fields");
+    expect(await page.locator("#live-preview-output").textContent()).toContain("Phone: 804-555-0199");
+    await expect(page.locator("#profile-phone")).toHaveAttribute("data-field-state", "unconfirmed");
+    await expect(page.locator("#profile-phone")).toHaveCSS("border-left-width", "3px");
+    await expect(page.locator("#profile-phone")).toHaveCSS("border-left-color", "rgb(217, 119, 6)");
+    await expect(page.locator("#disclosure-warnings")).toContainText("Phone number is included; remove it unless required");
+
+    // Reset optional fields clears both phone and record emails
+    await page.click("#reset-optional-btn");
+    const previewAfterReset = await page.locator("#live-preview-output").textContent();
+    expect(previewAfterReset).not.toContain("Email(s) to Search & Delete:");
+    expect(previewAfterReset).not.toContain("Phone: 804-555-0199");
+
+    // 6. Manual-only broker shows prominent red callout banner; enriching by name merges & refreshes live
+    await expect(page.locator("#manual-lookup-banner")).toBeVisible();
+    await expect(page.locator("#manual-lookup-banner")).toContainText("No Email or Opt-Out Portal on File");
+    await expect(page.locator("#manual-lookup-banner")).toContainText("Search Opt-Out");
+    await expect(page.locator("#manual-lookup-banner")).toContainText("Import Registry to Enrich");
+    await expect(page.locator("#disclosure-warnings")).not.toContainText("No email or portal URL on file");
+
+    // Click "Import Registry to Enrich" and paste a directory record matching by normalized name (different slug)
+    await page.click('#manual-lookup-banner button:has-text("Import Registry to Enrich")');
+    await expect(page.locator("#import-details")).toHaveAttribute("open", "");
+    await page.fill(
+      "#paste-import-textarea",
+      JSON.stringify([
+        {
+          name: "Cold Broker",
+          website: "https://coldbroker-enriched.example",
+          privacy_email: "privacy@coldbroker-enriched.example",
+        },
+        {
+          name: "Cold Broker",
+          privacy_email: "contact@coldbroker-nameonly.example",
+        },
+      ])
+    );
+    await page.click("#paste-import-btn");
+    await expect(page.locator("#toast")).toContainText("Current broker enriched!");
+    await expect(page.locator("#manual-lookup-banner")).toBeHidden();
+    await expect(page.locator("#preview-meta")).toContainText("contact@coldbroker-nameonly.example");
+    // Record #1 has a conflicting domain (coldbroker-enriched.example vs cold.example), so it stays distinct;
+    // Record #2 has no domain, so it merges safely into Cold Broker Inc by normalized name.
+    await expect(page.locator("#broker-total-count")).toHaveText("(5)");
+  });
+
+  test("portal broker workflow: hyperlinks, promoted CTA, quick-copy chips, inline sent logging, and broker tips", async ({ page }) => {
+    await expect(page.locator("#tour-layer")).toBeVisible();
+    await page.click("#tour-skip-btn");
+
+    // Load 6 synthetic demo brokers and verify per-filter chip counts
+    await page.click("#hero-load-demo-btn");
+    await expect(page.locator('#intake-chips [data-filter-count="all"]')).toHaveText("(6)");
+    await expect(page.locator('#intake-chips [data-filter-count="not_started"]')).toHaveText("(6)");
+    await expect(page.locator('#intake-chips [data-filter-count="tracked"]')).toHaveText("(0)");
+    await expect(page.locator('#intake-chips [data-filter-count="confirmed"]')).toHaveText("(0)");
+    await expect(page.locator('#intake-chips [data-filter-count="parents"]')).toHaveText("(5)");
+    await expect(page.locator('#intake-chips [data-filter-count="false_positive"]')).toHaveText("(0)");
+    await expect(page.locator('#intake-chips [data-filter-count="email"]')).toHaveText("(3)");
+    await expect(page.locator('#intake-chips [data-filter-count="web_form"]')).toHaveText("(4)");
+    await expect(page.locator('#intake-chips [data-filter-count="manual"]')).toHaveText("(1)");
+    await page.fill("#profile-name", "Pat Tester");
+    await page.fill("#profile-email", "pat@example.com");
+    await page.fill("#profile-city", "Richmond");
+
+    // 1. Email + portal broker: clickable hyperlinks, per-field preview copy buttons, & standard CTA layout
+    await page.selectOption("#broker-select", "acme-people-example");
+    await expect(page.locator('#preview-meta .meta-copy-btn[data-meta-copy="to"]')).toBeVisible();
+    await expect(page.locator('#preview-meta .meta-copy-btn[data-meta-copy="from"]')).toBeVisible();
+    await expect(page.locator('#preview-meta .meta-copy-btn[data-meta-copy="subject"]')).toBeVisible();
+    await expect(page.locator("#copy-preview-body-btn")).toBeVisible();
+    await expect(page.locator('#selected-broker-card a.broker-link[href="https://acme-people.example"]')).toBeVisible();
+    await expect(page.locator('#selected-broker-card a.broker-link[href="mailto:privacy%40acme-people.example"]')).toBeVisible();
+    await expect(page.locator('#selected-broker-card a.broker-link[href="https://acme-people.example/suppression-center"]')).toBeVisible();
+    await expect(page.locator("#export-actions")).not.toHaveClass(/portal-only-mode/);
+    await expect(page.locator("#mailto-btn")).toBeVisible();
+    await expect(page.locator("#portal-link-btn")).toHaveClass(/btn-subtle/);
+    // Broker notes box present and collapsed by default on email+portal brokers
+    await expect(page.locator("#broker-notes-box")).toBeVisible();
+    await expect(page.locator("#broker-notes-box")).not.toHaveAttribute("open", "");
+
+    // 2. Portal-only broker: promotes portal CTA to primary blue above Copy & auto-opens notes
+    await page.selectOption("#broker-select", "demo-bg-example");
+    await expect(page.locator("#export-actions")).toHaveClass(/portal-only-mode/);
+    await expect(page.locator("#mailto-btn")).toBeHidden();
+    await expect(page.locator("#portal-link-btn")).toHaveClass(/btn-primary/);
+    await expect(page.locator("#portal-link-btn")).toHaveText(/Open Broker Opt-Out Portal/);
+    const portalBtnBox = await page.locator("#portal-link-btn").boundingBox();
+    const copyBtnBox = await page.locator("#copy-btn").boundingBox();
+    expect(portalBtnBox && copyBtnBox && portalBtnBox.y < copyBtnBox.y, "Promoted portal CTA must appear above Copy button").toBe(true);
+    await expect(page.locator("#broker-notes-box")).toHaveAttribute("open", "");
+    await expect(page.locator("#broker-notes-content")).toContainText("Synthetic portal-only broker record.");
+
+    // 3. Portal Quick-Copy chips respect strict optional identifier filtering
+    await page.locator('details.accordion:has(#profile-phone) > summary').click();
+    await page.fill("#profile-phone", "804-555-0100");
+    await expect(page.locator("#portal-workflow-panel")).toBeVisible();
+    await expect(page.locator('#portal-quick-copy-chips .copy-chip[data-copy-label="Name"]')).toBeVisible();
+    await expect(page.locator('#portal-quick-copy-chips .copy-chip[data-copy-label="Email"]')).toBeVisible();
+    await expect(page.locator('#portal-quick-copy-chips .copy-chip[data-copy-label="Location"]')).toContainText("Richmond, VA");
+    await expect(page.locator('#portal-quick-copy-chips .copy-chip[data-copy-label="Phone"]')).toHaveCount(0);
+    await expect(page.locator("#portal-strict-note")).toContainText("Strict mode hid 1 unconfirmed field");
+
+    // Marking confirmed + phone reveals Phone chip, updates filter count, and hides strict note
+    await page.click('#triage-status-group button[data-triage="confirmed"]');
+    await expect(page.locator('#intake-chips [data-filter-count="confirmed"]')).toHaveText("(1)");
+    await page.click('#exposed-field-tags button[data-field="phone"]');
+    await expect(page.locator('#portal-quick-copy-chips .copy-chip[data-copy-label="Phone"]')).toContainText("804-555-0100");
+    await expect(page.locator("#portal-strict-note")).toBeHidden();
+
+    // Local-only Profile URL populates View link, Target Broker row, Quick-Copy chip, and notice body
+    await page.fill("#triage-profile-url", "https://demo-bg.example/name/pat-tester-va");
+    await expect(page.locator("#triage-profile-url-open")).toBeVisible();
+    await expect(page.locator("#triage-profile-url-open")).toHaveAttribute("href", "https://demo-bg.example/name/pat-tester-va");
+    await expect(page.locator('#selected-broker-card a.broker-link[href="https://demo-bg.example/name/pat-tester-va"]')).toBeVisible();
+    await expect(page.locator('#portal-quick-copy-chips .copy-chip[data-copy-label="Profile URL"]')).toBeVisible();
+    await expect(page.locator("#live-preview-output")).toContainText("Listing / Profile URL: https://demo-bg.example/name/pat-tester-va");
+
+    // 4. Inline Save & Mark Sent (45d) logs portal submission ref and starts clock
+    await page.fill("#portal-inline-ref", "Ticket #DBG-991");
+    await expect(page.locator("#portal-submission-ref")).toHaveValue("Ticket #DBG-991");
+    await page.click("#portal-mark-sent-btn");
+    await expect(page.locator("#toast")).toContainText("Logged portal submission for Demo Background Checks — 45-day clock started");
+    await expect(page.locator("#portal-inline-ref")).toHaveValue("");
+    await expect(page.locator("#portal-submission-ref")).toHaveValue("");
+    await expect(page.locator("#tracker-count-badge")).toHaveText("1");
+    // Request Generator immediately reflects the tracked submission in dropdown, card, and filter counts
+    await expect(page.locator('#intake-chips [data-filter-count="not_started"]')).toHaveText("(5)");
+    await expect(page.locator('#intake-chips [data-filter-count="tracked"]')).toHaveText("(1)");
+    await expect(page.locator('#broker-select optgroup[label="Not Started (5)"]')).toHaveCount(1);
+    await expect(page.locator('#broker-select optgroup[label="In Progress (1)"]')).toHaveCount(1);
+    await expect(page.locator('#broker-select option[value="demo-bg-example"]')).toContainText("[✓ SENT]");
+    await expect(page.locator("#selected-broker-card .broker-tracker-status")).toContainText("Request #1");
+    await expect(page.locator("#selected-broker-card .broker-tracker-status")).toContainText("Ref: Ticket #DBG-991");
+    await expect(page.locator("#selected-broker-card .broker-tracker-status")).toContainText("45d left");
+    await page.click('#selected-broker-card .broker-tracker-status button:has-text("Manage Request")');
+    await expect(page.locator("#request-modal")).toBeVisible();
+    await expect(page.locator("#request-modal")).toContainText("Submitted via web portal (ref: Ticket #DBG-991)");
+    await page.click("#modal-close-btn");
+
+    // Verify suppression-center portal label promotion on white-label broker
+    await page.selectOption("#broker-select", "acme-lookup-example");
+    await expect(page.locator("#portal-link-btn")).toHaveClass(/btn-primary/);
+    await expect(page.locator("#portal-link-btn")).toHaveText(/Open Suppression Center Portal/);
+
+    // Verify logged portal request in Tracker modal
+    await page.click('.mode-tab[data-view="tracker"]');
+    const row = page.locator("#tracker-tbody tr").first();
+    await expect(row).toContainText("Demo Background Checks");
+    await expect(row).toContainText("sent");
+    await expect(row).toContainText("web form");
+    await expect(row).toContainText("45d left");
+    await row.locator('button:has-text("Manage")').click();
+    await expect(page.locator("#request-modal")).toContainText("Ref: Ticket #DBG-991");
+    await expect(page.locator("#request-modal")).toContainText("Submitted via web portal (ref: Ticket #DBG-991)");
+    await page.click("#modal-close-btn");
+
+    // Reloading selects the first alphabetical broker in Not Started (and keeps groups sorted A-Z)
+    await page.reload();
+    await expect(page.locator('#intake-chips .chip[data-filter="all"]')).toHaveClass(/active/);
+    await expect(page.locator("#broker-select")).toHaveValue("acme-people-example");
+    const notStartedLabels = await page.locator('#broker-select optgroup[label="Not Started (5)"] option').allTextContents();
+    expect(notStartedLabels[0]).toContain("Acme People Search LLC");
+    expect(notStartedLabels[1]).toContain("Acme Quick Lookup");
+    expect(notStartedLabels[2]).toContain("Example Data Corp");
+    expect(notStartedLabels[3]).toContain("Manual Records Co");
+    expect(notStartedLabels[4]).toContain("Sample Analytics Inc");
+
+    // Marking an untracked broker as Confirmed preselects the Confirmed filter on reload
+    await page.selectOption("#broker-select", "example-data-example");
+    await page.click('#triage-status-group button[data-triage="confirmed"]');
+    await page.reload();
+    await expect(page.locator('#intake-chips .chip[data-filter="confirmed"]')).toHaveClass(/active/);
+    await expect(page.locator("#broker-select")).toHaveValue("example-data-example");
+  });
 });
