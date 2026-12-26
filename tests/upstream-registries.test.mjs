@@ -62,6 +62,25 @@ function startStaticServer() {
   });
 }
 
+async function prepareFreshPage(browser, baseUrl) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const consoleErrors = [];
+  page.on("pageerror", (err) => consoleErrors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+
+  await page.goto(baseUrl);
+  await page.evaluate(() => {
+    localStorage.clear();
+    // Prevent the first-visit auto-tour overlay from intercepting clicks during import checks.
+    localStorage.setItem("vcdpa_drop_tour_seen_v1", "1");
+  });
+  await page.reload();
+  return { context, page, consoleErrors };
+}
+
 test("real upstream data broker registries import cleanly in headless browser", async (t) => {
   const { server, baseUrl } = await startStaticServer();
   const browser = await chromium.launch({
@@ -73,23 +92,13 @@ test("real upstream data broker registries import cleanly in headless browser", 
     const downloaded = [];
     for (const src of UPSTREAM_SOURCES) {
       await t.test(`fetch & import ${src.name}`, async () => {
-        const resp = await fetch(src.url);
+        const resp = await fetch(src.url, { signal: AbortSignal.timeout(30_000) });
         assert.equal(resp.ok, true, `Failed to fetch ${src.url}: HTTP ${resp.status}`);
         const buf = Buffer.from(await resp.arrayBuffer());
         assert.ok(buf.length > 1000, `Downloaded file from ${src.url} is unexpectedly small`);
         downloaded.push({ ...src, buf });
 
-        const context = await browser.newContext();
-        const page = await context.newPage();
-        const consoleErrors = [];
-        page.on("pageerror", (err) => consoleErrors.push(err.message));
-        page.on("console", (msg) => {
-          if (msg.type() === "error") consoleErrors.push(msg.text());
-        });
-
-        await page.goto(baseUrl);
-        await page.evaluate(() => localStorage.clear());
-        await page.reload();
+        const { context, page, consoleErrors } = await prepareFreshPage(browser, baseUrl);
 
         await page.setInputFiles("#hero-file-input", {
           name: src.filename,
@@ -112,11 +121,7 @@ test("real upstream data broker registries import cleanly in headless browser", 
     }
 
     await t.test("additive merge of all three real upstream registries", async () => {
-      const context = await browser.newContext();
-      const page = await context.newPage();
-      await page.goto(baseUrl);
-      await page.evaluate(() => localStorage.clear());
-      await page.reload();
+      const { context, page, consoleErrors } = await prepareFreshPage(browser, baseUrl);
 
       await page.setInputFiles("#hero-file-input", {
         name: downloaded[0].filename,
@@ -124,6 +129,7 @@ test("real upstream data broker registries import cleanly in headless browser", 
         buffer: downloaded[0].buf,
       });
       await page.waitForSelector("#generator-workspace:not(.hidden)", { timeout: 15_000 });
+      await page.waitForFunction(() => document.querySelector("#tour-layer")?.classList.contains("hidden"));
 
       await page.locator("#import-details summary").click();
       for (let i = 1; i < downloaded.length; i++) {
@@ -132,12 +138,18 @@ test("real upstream data broker registries import cleanly in headless browser", 
           mimeType: downloaded[i].mimeType,
           buffer: downloaded[i].buf,
         });
+        await page.waitForFunction(
+          (filename) => (document.querySelector("#import-status-box")?.textContent || "").includes(filename),
+          downloaded[i].filename,
+          { timeout: 15_000 }
+        );
       }
 
       const countText = await page.locator("#broker-total-count").textContent();
       const match = (countText || "").match(/\((\d+)\)/);
       const mergedCount = match ? Number(match[1]) : 0;
       assert.ok(mergedCount >= 400, `Expected >= 400 merged unique brokers, got ${mergedCount}`);
+      assert.deepEqual(consoleErrors, [], "Unexpected console errors during additive merge");
       await context.close();
     });
   } finally {
