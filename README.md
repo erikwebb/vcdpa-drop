@@ -14,7 +14,7 @@ Zero accounts. Zero servers. Zero outbound network requests — cryptographicall
 > **Disclaimer:** `vcdpa-drop` is an open-source technical workflow tool, not legal advice. Always verify generated notices and complaint packets before submitting.
 
 > [!NOTE]
-> **📣 Tired of emailing brokers one by one?** Virginia’s **HB 638** (continued to the 2027 General Assembly session) would create a state data broker registry. **[Track HB 638](https://lis.virginia.gov/bill-details/20261/HB638)** on Virginia LIS and **[find your Delegate or Senator](https://whosmy.vga.virginia.gov/)** to ask them to support a California-style DROP portal.
+> **📣 Tired of emailing & submitting portals one by one?** Virginia’s **HB 638** (continued to the 2027 General Assembly session) would create a state data broker registry. **[Track HB 638](https://lis.virginia.gov/bill-details/20261/HB638)** on Virginia LIS and **[find your Delegate or Senator](https://whosmy.vga.virginia.gov/)** to ask them to support a California-style DROP portal.
 
 ## Screenshots
 
