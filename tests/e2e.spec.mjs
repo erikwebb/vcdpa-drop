@@ -697,4 +697,31 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator('#intake-chips .chip[data-filter="confirmed"]')).toHaveClass(/active/);
     await expect(page.locator("#broker-select")).toHaveValue("example-data-example");
   });
+
+  test("small viewport shows top banners and desktop-only notice without launching tour", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+
+    await expect(page.locator("#hb638-banner")).toBeVisible();
+    await expect(page.locator("#overview-banner")).toBeVisible();
+    await expect(page.locator("#mobile-notice")).toBeVisible();
+    await expect(page.locator("#mobile-notice")).toContainText("Best opened on a larger screen");
+    await expect(page.locator(".mode-bar")).toBeHidden();
+    await expect(page.locator("#view-generator")).toBeHidden();
+    await expect(page.locator("#view-tracker")).toBeHidden();
+    await page.waitForTimeout(350);
+    await expect(page.locator("#tour-layer")).toBeHidden();
+
+    // HB 638 email modal still works on mobile
+    await page.click("#open-hb638-email-btn");
+    await expect(page.locator("#hb638-modal")).toBeVisible();
+    await page.click("#hb638-modal-close-btn");
+
+    // Widening viewport restores workspace cleanly
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.locator("#mobile-notice")).toBeHidden();
+    await expect(page.locator(".mode-bar")).toBeVisible();
+    await expect(page.locator("#view-generator")).toBeVisible();
+  });
 });

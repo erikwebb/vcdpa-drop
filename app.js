@@ -3644,7 +3644,16 @@
   updateTrackerBadge();
   updateLivePreview();
 
-  if (!hasSeenTour()) {
+  $("mobile-copy-link-btn").addEventListener("click", async () => {
+    const ok = await copyText(window.location.href, "Link copied — open it on a computer when you're ready!");
+    if (ok) {
+      const btn = $("mobile-copy-link-btn");
+      btn.textContent = "Link Copied!";
+      setTimeout(() => { btn.textContent = "Copy Link for Later"; }, 1800);
+    }
+  });
+
+  if (!hasSeenTour() && !window.matchMedia("(max-width: 768px)").matches) {
     setTimeout(() => startTour(0), 250);
   }
 })();

@@ -192,6 +192,8 @@ test("verified external registry download links are present", () => {
   assert.ok(js.includes("re-added after deletion"), "Missing future re-ingestion suppression wording");
   assert.match(html, /id="mailto-btn"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/, "mailto-btn must open in new window/tab");
   assert.match(html, /id="hb638-mailto-btn"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/, "hb638-mailto-btn must open in new window/tab");
+  assert.ok(html.includes('id="mobile-notice"'), "Missing small-viewport notice");
+  assert.ok(html.includes('id="mobile-copy-link-btn"'), "Missing mobile copy link button");
   assert.ok(js.includes("function parseRecordEmails("), "Missing parseRecordEmails helper");
   assert.ok(js.includes("function getAliasRecommendation("), "Missing getAliasRecommendation helper");
   assert.ok(js.includes("function getDisclosureWarnings("), "Missing getDisclosureWarnings helper");
