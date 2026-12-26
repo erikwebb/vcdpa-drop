@@ -2331,6 +2331,43 @@ textarea { min-height: 76px; resize: vertical; }
   flex-shrink: 0;
 }
 
+.portal-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.portal-toolbar-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.portal-shortcut-hint {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.portal-shortcut-hint code {
+  font-size: 0.67rem;
+  padding: 0.04rem 0.28rem;
+}
+
+.copy-chip-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 0.26rem;
+  line-height: 1.35;
+}
+
 .broker-notes-box {
   border: 1px solid var(--border);
   border-radius: 10px;

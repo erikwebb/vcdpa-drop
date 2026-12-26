@@ -662,6 +662,17 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#request-modal")).toContainText("Submitted via web portal (ref: Ticket #DBG-991)");
     await page.click("#modal-close-btn");
 
+    // Next Portal button & keyboard shortcut (N) jump to next untracked portal broker
+    await expect(page.locator("#portal-next-btn")).toBeVisible();
+    await page.click("#portal-next-btn");
+    await expect(page.locator("#broker-select")).toHaveValue("acme-people-example");
+    await expect(page.locator('#portal-quick-copy-chips .copy-chip-key').first()).toHaveText("1");
+    await page.locator("#portal-workflow-panel").click({ position: { x: 10, y: 10 } });
+    await page.keyboard.press("n");
+    await expect(page.locator("#broker-select")).toHaveValue("acme-lookup-example");
+    await page.keyboard.press("r");
+    await expect(page.locator("#portal-inline-ref")).toBeFocused();
+
     // Verify suppression-center portal label promotion on white-label broker
     await page.selectOption("#broker-select", "acme-lookup-example");
     await expect(page.locator("#portal-link-btn")).toHaveClass(/btn-primary/);

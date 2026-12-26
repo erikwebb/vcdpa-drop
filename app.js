@@ -1725,11 +1725,12 @@
     if (!items.length) {
       chipsBox.appendChild(el("span", { class: "muted-xs", text: "Fill Step 2 identity fields to unlock one-click copy chips." }));
     } else {
-      items.forEach(({ label, value }) => {
+      items.forEach(({ label, value }, idx) => {
+        const keyBadge = idx < 9 ? el("span", { class: "copy-chip-key", text: String(idx + 1) }) : null;
         const chip = el("button", {
           type: "button",
           class: "copy-chip",
-          title: `Copy ${label}: ${value}`,
+          title: `Copy ${label}: ${value}${idx < 9 ? ` (shortcut: ${idx + 1})` : ""}`,
           "data-copy-label": label,
           onclick: async () => {
             const ok = await copyText(value, `${label} copied to clipboard.`);
@@ -1744,6 +1745,7 @@
             }
           },
         }, [
+          keyBadge,
           el("span", { class: "copy-chip-label", text: label }),
           el("span", { class: "copy-chip-val", text: value }),
         ]);
@@ -2866,6 +2868,91 @@
       updateLivePreview();
     });
     $("portal-mark-sent-btn").addEventListener("click", saveAndMarkPortalSent);
+
+    function openPortalSideBySide() {
+      const b = getSelectedBroker();
+      if (!b) return;
+      const portalUrl = b.suppression_portal_url || b.opt_out_url || b.dsar_portal_url;
+      if (!portalUrl) {
+        showToast("No portal URL on file for this broker.", true);
+        return;
+      }
+      const availW = window.screen?.availWidth || 1280;
+      const availH = window.screen?.availHeight || 860;
+      const width = Math.max(520, Math.min(720, Math.round(availW * 0.48)));
+      const height = Math.max(620, Math.round(availH * 0.9));
+      const left = Math.max(0, availW - width - 16);
+      const top = 36;
+      const features = `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
+      const win = window.open(portalUrl, "vcdpa_drop_portal", features);
+      if (win) {
+        win.opener = null;
+        showToast(`Opened ${b.name} portal in side-by-side window.`);
+      } else {
+        showToast("Popup blocked — allow popups or click the portal button.", true);
+      }
+    }
+
+    function selectNextPortalBroker() {
+      const currentSlug = state.selectedBrokerSlug;
+      const candidates = state.brokers
+        .filter((b) => Boolean(b.suppression_portal_url || b.opt_out_url || b.dsar_portal_url))
+        .filter((b) => !getLatestRequestForBroker(b.slug) && b.slug !== currentSlug)
+        .filter((b) => getExposure(b.slug).status !== "false_positive")
+        .sort((a, b) => {
+          const ac = getExposure(a.slug).status === "confirmed" ? 0 : 1;
+          const bc = getExposure(b.slug).status === "confirmed" ? 0 : 1;
+          if (ac !== bc) return ac - bc;
+          return a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+        });
+      if (!candidates.length) {
+        showToast("No more untracked portal brokers left!", false);
+        return;
+      }
+      const next = candidates[0];
+      state.selectedBrokerSlug = next.slug;
+      // Ensure active filter won't hide the next portal broker
+      if (!brokerMatchesFilter(next, state.activeFilter)) {
+        state.activeFilter = "all";
+        document.querySelectorAll("#intake-chips .chip").forEach((c) => {
+          c.classList.toggle("active", (c.dataset.filter || "all") === "all");
+        });
+      }
+      renderBrokerSelector();
+      updateLivePreview();
+      showToast(`Next portal: ${next.name}`);
+    }
+
+    $("portal-popup-btn").addEventListener("click", openPortalSideBySide);
+    $("portal-next-btn").addEventListener("click", selectNextPortalBroker);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (state.activeView !== "generator") return;
+      if (tourState.active) return;
+      if (!$("llm-prompt-modal").classList.contains("hidden") || !$("hb638-modal").classList.contains("hidden") || !$("reset-modal").classList.contains("hidden") || !$("request-modal").classList.contains("hidden")) return;
+      const tag = (document.activeElement?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || document.activeElement?.isContentEditable) return;
+      if ($("portal-workflow-panel").classList.contains("hidden")) return;
+
+      if (e.key >= "1" && e.key <= "9") {
+        const idx = Number(e.key) - 1;
+        const chips = document.querySelectorAll("#portal-quick-copy-chips .copy-chip");
+        if (chips[idx]) {
+          e.preventDefault();
+          chips[idx].click();
+        }
+      } else if (e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        openPortalSideBySide();
+      } else if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        $("portal-inline-ref").focus();
+      } else if (e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        selectNextPortalBroker();
+      }
+    });
 
     $("request-type-select").addEventListener("change", (e) => {
       state.requestType = e.target.value;
