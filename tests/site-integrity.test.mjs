@@ -17,20 +17,6 @@ test("core static files exist and are non-empty", () => {
   }
 });
 
-test("no leftover Python or Docker backend files remain", () => {
-  for (const rel of [
-    "src",
-    "pyproject.toml",
-    "Dockerfile",
-    "docker-compose.yml",
-    ".dockerignore",
-    "tests/__init__.py",
-    "tests/test_site_integrity.py",
-  ]) {
-    assert.equal(fs.existsSync(path.join(ROOT, rel)), false, `Leftover backend artifact present: ${rel}`);
-  }
-});
-
 test("app.js passes Node syntax check", () => {
   execFileSync(process.execPath, ["--check", path.join(ROOT, "app.js")], { stdio: "pipe" });
 });

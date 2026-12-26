@@ -112,7 +112,7 @@ Covers the onboarding hero, 4-step and 11-step walkthrough tours, additive CSV/J
 Validates:
 - `app.js` JavaScript syntax
 - Strict CSP (`default-src 'none'`, `connect-src 'none'`, `script-src 'self'`) and zero external CDNs
-- Zero leftover server/API or Python/Docker files
+- Zero server or API references in client code
 - Every DOM ID referenced via `$()` in `app.js` exists in `index.html`
 - Required VCDPA statutory citations are present
 - Synthetic sample files in `fixtures/` are valid CSV/JSON

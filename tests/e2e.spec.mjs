@@ -735,4 +735,190 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator(".mode-bar")).toBeVisible();
     await expect(page.locator("#view-generator")).toBeVisible();
   });
+
+  test("statutory rights, notice modes, request date, non-VA guard, and .eml/.md/.json downloads", async ({ page }) => {
+    await expect(page.locator("#tour-layer")).toBeVisible();
+    await page.click("#tour-skip-btn");
+
+    await page.click("#hero-load-demo-btn");
+    await page.fill("#profile-name", "Virginia Consumer");
+    await page.fill("#profile-email", "va@example.net");
+    await page.fill("#profile-city", "Charlottesville");
+    await page.fill("#profile-zip", "22901");
+
+    // 1. Statutory rights selector: Delete Only vs Opt-Out Only vs Delete + Opt-Out
+    await page.selectOption("#request-type-select", "delete");
+    let preview = await page.locator("#live-preview-output").textContent();
+    expect(preview).toContain("Right to Delete (Va. Code § 59.1-577(A)(3))");
+    expect(preview).not.toContain("Right to Opt Out (Va. Code § 59.1-577(A)(5))");
+
+    await page.selectOption("#request-type-select", "opt_out");
+    preview = await page.locator("#live-preview-output").textContent();
+    expect(preview).toContain("1. Right to Opt Out (Va. Code § 59.1-577(A)(5))");
+    expect(preview).not.toContain("Right to Delete (Va. Code § 59.1-577(A)(3))");
+
+    await page.selectOption("#request-type-select", "delete_and_opt_out");
+
+    // 2. Request date recalculates 45-day deadline badge
+    await page.fill("#request-date", "2026-01-01");
+    await expect(page.locator("#deadline-badge")).toHaveText("DUE 2026-02-15 • 45 DAYS");
+
+    // 3. Overdue (followup) and Appeal (60d) modes + appeal basis
+    await page.click('#notice-mode-group [data-mode="followup"]');
+    await expect(page.locator("#deadline-badge")).toContainText("OVERDUE FOLLOW-UP");
+    await expect(page.locator("#live-preview-output")).toContainText("statutory response deadline was 2026-02-15");
+    await expect(page.locator("#live-preview-output")).toContainText("Va. Code § 59.1-584");
+
+    await page.click('#notice-mode-group [data-mode="appeal"]');
+    await expect(page.locator("#deadline-badge")).toHaveText("APPEAL DUE 2026-03-02 • 60 DAYS");
+    await page.locator('details.accordion:has(#appeal-reason) > summary').click();
+    await page.fill("#appeal-reason", "No written explanation provided for denial.");
+    await expect(page.locator("#live-preview-output")).toContainText("No written explanation provided for denial.");
+    await expect(page.locator("#live-preview-output")).toContainText("Va. Code § 59.1-577(C)");
+
+    // 4. Non-VA state warning and Save guard
+    await page.fill("#profile-state", "CA");
+    await expect(page.locator("#va-state-warning")).toBeVisible();
+    await page.click("#save-tracker-btn");
+    await expect(page.locator("#toast")).toContainText("set State to VA");
+    await expect(page.locator("#tracker-count-badge")).toHaveText("0");
+    await page.fill("#profile-state", "VA");
+    await expect(page.locator("#va-state-warning")).toBeHidden();
+
+    // 5. Real file downloads: .eml, AG .md, AG .json
+    await page.click('#notice-mode-group [data-mode="initial"]');
+    const [emlDl] = await Promise.all([page.waitForEvent("download"), page.click("#download-btn")]);
+    expect(emlDl.suggestedFilename()).toBe("vcdpa-drop-acme-people-example.eml");
+    const emlBody = fs.readFileSync(await emlDl.path(), "utf8");
+    expect(emlBody).toContain("To: privacy@acme-people.example");
+    expect(emlBody).toContain("X-VCDPA-Drop-Broker: acme-people-example");
+
+    await page.click('#notice-mode-group [data-mode="ag_packet"]');
+    await expect(page.locator("#download-label")).toHaveText("Download Complaint (.md)");
+    const [mdDl] = await Promise.all([page.waitForEvent("download"), page.click("#download-btn")]);
+    expect(mdDl.suggestedFilename()).toBe("va-ag-complaint-acme-people-example.md");
+    const mdText = fs.readFileSync(await mdDl.path(), "utf8");
+    expect(mdText).toContain("# Virginia Attorney General VCDPA Complaint Packet");
+    expect(mdText).toContain("Virginia Consumer");
+
+    await page.locator('label.format-opt:has(input[value="json"])').click();
+    const [jsonDl] = await Promise.all([page.waitForEvent("download"), page.click("#download-btn")]);
+    expect(jsonDl.suggestedFilename()).toBe("va-ag-complaint-acme-people-example.json");
+    const jsonData = JSON.parse(fs.readFileSync(await jsonDl.path(), "utf8"));
+    expect(jsonData.statute).toBe("Va. Code § 59.1-575 et seq.");
+    expect(jsonData.complainant.city).toBe("Charlottesville");
+  });
+
+  test("search, filter chips, banner persistence, and full backup export/import round-trip", async ({ page }) => {
+    await expect(page.locator("#tour-layer")).toBeVisible();
+    await page.click("#tour-skip-btn");
+
+    await page.click("#hero-load-demo-btn");
+    await page.fill("#profile-name", "Backup Tester");
+    await page.fill("#profile-email", "backup@example.net");
+    await page.fill("#profile-city", "Norfolk");
+
+    // 1. Filter chips narrow visible brokers accurately
+    await page.click('#intake-chips .chip[data-filter="parents"]');
+    await expect(page.locator("#broker-select option")).toHaveCount(5);
+    await page.click('#intake-chips .chip[data-filter="email"]');
+    await expect(page.locator("#broker-select option")).toHaveCount(3);
+    await page.click('#intake-chips .chip[data-filter="web_form"]');
+    await expect(page.locator("#broker-select option")).toHaveCount(4);
+    await page.click('#intake-chips .chip[data-filter="manual"]');
+    await expect(page.locator("#broker-select option")).toHaveCount(1);
+    await expect(page.locator("#broker-select")).toHaveValue("manual-records-example");
+    await page.click('#intake-chips .chip[data-filter="all"]');
+
+    // 2. Search input filters by name / domain
+    await page.fill("#broker-search-input", "sample-analytics");
+    await expect(page.locator("#broker-select option")).toHaveCount(1);
+    await expect(page.locator("#broker-select")).toHaveValue("sample-analytics-example");
+    await page.fill("#broker-search-input", "");
+
+    // 3. Overview collapse + HB 638 dismiss persist across reload
+    await page.locator("#overview-banner summary").click();
+    await expect(page.locator("#overview-banner")).not.toHaveAttribute("open", "");
+    await page.click("#dismiss-hb638-banner-btn");
+    await page.reload();
+    await expect(page.locator("#overview-banner")).not.toHaveAttribute("open", "");
+    await expect(page.locator("#hb638-banner")).toBeHidden();
+
+    // 4. Save 1 request, export JSON backup, full reset, then restore backup
+    await page.click("#save-tracker-btn");
+    await page.click('.mode-tab[data-view="tracker"]');
+    const [backupDl] = await Promise.all([page.waitForEvent("download"), page.click("#export-backup-btn")]);
+    expect(backupDl.suggestedFilename()).toMatch(/^vcdpa-drop-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    const backupPath = await backupDl.path();
+
+    // Full reset clears everything back to onboarding hero
+    await page.click("#tracker-reset-app-btn");
+    await page.click("#reset-select-all-btn");
+    await page.click("#reset-confirm-btn");
+    await expect(page.locator("#empty-import-hero")).toBeVisible();
+    await expect(page.locator("#tracker-count-badge")).toHaveText("0");
+
+    // Load demo to access tracker or import directly? Import backup from Tracker tab!
+    await page.click('.mode-tab[data-view="tracker"]');
+    await page.setInputFiles("#import-backup-input", backupPath);
+    await expect(page.locator("#toast")).toContainText("Backup restored");
+    await expect(page.locator("#tracker-tbody tr")).toHaveCount(1);
+    await expect(page.locator("#tracker-count-badge")).toHaveText("1");
+    await page.click('.mode-tab[data-view="generator"]');
+    await expect(page.locator("#profile-name")).toHaveValue("Backup Tester");
+    await expect(page.locator("#broker-total-count")).toHaveText("(6)");
+  });
+
+  test("tracker status filter, modal actions (Load in Generator, .eml, delete), and preview copy buttons", async ({ page }) => {
+    await expect(page.locator("#tour-layer")).toBeVisible();
+    await page.click("#tour-skip-btn");
+
+    await page.click("#hero-load-demo-btn");
+    await page.fill("#profile-name", "Morgan Lee");
+    await page.fill("#profile-email", "morgan@example.net");
+    await page.fill("#profile-city", "Alexandria");
+
+    // 1. Per-field preview clipboard copy buttons + Copy Body
+    await page.selectOption("#broker-select", "acme-people-example");
+    await page.click('#preview-meta .meta-copy-btn[data-meta-copy="to"]');
+    await expect(page.locator("#toast")).toContainText("To copied to clipboard.");
+    await page.click('#preview-meta .meta-copy-btn[data-meta-copy="subject"]');
+    await expect(page.locator("#toast")).toContainText("Subject copied to clipboard.");
+    await page.click("#copy-preview-body-btn");
+    await expect(page.locator("#toast")).toContainText("Message body copied to clipboard.");
+
+    // 2. Save 2 requests (one draft, one sent)
+    await page.click("#save-tracker-btn");
+    await page.selectOption("#broker-select", "demo-bg-example");
+    await page.click("#portal-mark-sent-btn");
+
+    // 3. Filter tracker by status
+    await page.click('.mode-tab[data-view="tracker"]');
+    await expect(page.locator("#tracker-tbody tr")).toHaveCount(2);
+    await page.selectOption("#tracker-status-filter", "sent");
+    await expect(page.locator("#tracker-tbody tr")).toHaveCount(1);
+    await expect(page.locator("#tracker-tbody tr").first()).toContainText("Demo Background Checks");
+    await page.selectOption("#tracker-status-filter", "draft");
+    await expect(page.locator("#tracker-tbody tr")).toHaveCount(1);
+    await expect(page.locator("#tracker-tbody tr").first()).toContainText("Acme People Search LLC");
+
+    // 4. Manage modal: Download .eml, Load in Generator, and Delete request
+    await page.locator("#tracker-tbody tr").first().locator('button:has-text("Manage")').click();
+    const [modalEml] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click('#request-modal button:has-text("Download .eml")'),
+    ]);
+    expect(modalEml.suggestedFilename()).toMatch(/^vcdpa-drop-request-\d+-acme-people-example\.eml$/);
+
+    await page.click('#request-modal button:has-text("Load in Generator")');
+    await expect(page.locator("#view-generator")).toBeVisible();
+    await expect(page.locator("#broker-select")).toHaveValue("acme-people-example");
+
+    await page.click('.mode-tab[data-view="tracker"]');
+    await page.selectOption("#tracker-status-filter", "");
+    await page.locator("#tracker-tbody tr").filter({ hasText: "Acme People Search LLC" }).locator('button:has-text("Manage")').click();
+    await page.click('#request-modal button:has-text("Delete request from local tracker")');
+    await expect(page.locator("#tracker-tbody tr")).toHaveCount(1);
+    await expect(page.locator("#tracker-count-badge")).toHaveText("1");
+  });
 });
