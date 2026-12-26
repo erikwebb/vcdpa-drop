@@ -68,6 +68,9 @@ test.describe("vcdpa-drop E2E", () => {
     // Verified header subtitle tooltip link and HB 638 banner
     await expect(page.locator('.brand-sub a[href="https://privacy.ca.gov/drop/"]')).toHaveCount(1);
     await expect(page.locator("#hb638-banner")).toBeVisible();
+    const bannerBox = await page.locator("#hb638-banner").boundingBox();
+    const overviewBox = await page.locator("#overview-banner").boundingBox();
+    expect(bannerBox && overviewBox && bannerBox.y < overviewBox.y, "HB 638 CTA banner must appear above Overview banner").toBe(true);
     await page.click("#dismiss-hb638-banner-btn");
     await expect(page.locator("#hb638-banner")).toBeHidden();
 
