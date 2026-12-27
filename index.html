@@ -200,6 +200,10 @@
           Tracked Requests
           <span id="tracker-count-badge" class="count-pill">0</span>
         </button>
+        <button class="mode-tab" data-view="directory" type="button">
+          Broker Directory
+          <span id="directory-count-badge" class="count-pill">0</span>
+        </button>
       </nav>
       <div class="mode-bar-actions">
         <button id="start-tour-btn" class="btn btn-secondary btn-xs" type="button">
@@ -921,7 +925,7 @@
           </div>
           <div class="toolbar-actions">
             <label class="check-label" style="font-size:0.78rem;white-space:nowrap;" title="Group tracked requests that share a parent controller, privacy email, address, or opt-out form">
-              <input type="checkbox" id="tracker-group-families" />
+              <input type="checkbox" id="tracker-group-families" checked />
               <span>Group by Family</span>
             </label>
             <select id="tracker-status-filter" aria-label="Filter tracked requests by status">
@@ -979,12 +983,11 @@
             <thead>
               <tr>
                 <th class="col-check"><input type="checkbox" id="tracker-select-all" aria-label="Select all visible requests" /></th>
-                <th>#</th>
-                <th><button type="button" class="sort-th-btn" data-sort="broker">Broker <span class="sort-ind">⇅</span></button></th>
-                <th><button type="button" class="sort-th-btn" data-sort="type">Type <span class="sort-ind">⇅</span></button></th>
-                <th><button type="button" class="sort-th-btn" data-sort="status">Status <span class="sort-ind">⇅</span></button></th>
-                <th><button type="button" class="sort-th-btn" data-sort="channel">Channel <span class="sort-ind">⇅</span></button></th>
-                <th><button type="button" class="sort-th-btn" data-sort="deadline">Deadline <span class="sort-ind">⇅</span></button></th>
+                <th><button type="button" class="sort-th-btn" data-sort="broker">Broker <span class="sort-ind"></span></button></th>
+                <th><button type="button" class="sort-th-btn" data-sort="type">Type <span class="sort-ind"></span></button></th>
+                <th><button type="button" class="sort-th-btn" data-sort="status">Status <span class="sort-ind"></span></button></th>
+                <th><button type="button" class="sort-th-btn" data-sort="channel">Channel <span class="sort-ind"></span></button></th>
+                <th><button type="button" class="sort-th-btn" data-sort="deadline">Deadline <span class="sort-ind"></span></button></th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -1020,6 +1023,56 @@
             <pre id="community-stats-preview" class="preview-document"></pre>
           </div>
         </details>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VIEW 3: BROKER DIRECTORY (RESEARCH & REFERENCE)                    -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section id="view-directory" class="hidden">
+      <div class="card">
+        <div class="tracker-toolbar">
+          <div>
+            <h2>Broker Directory</h2>
+            <p class="muted-xs">Research reference for imported brokers: descriptions, source directories, family clusters, and contact channels.</p>
+          </div>
+          <div class="toolbar-actions">
+            <input type="search" id="dir-search-input" placeholder="Search name, domain, category, or notes..." aria-label="Search broker directory" style="min-width:220px;" />
+            <label class="check-label" style="font-size:0.78rem;white-space:nowrap;">
+              <input type="checkbox" id="dir-group-families" checked />
+              <span>Group by Family</span>
+            </label>
+            <label class="check-label" style="font-size:0.78rem;white-space:nowrap;">
+              <input type="checkbox" id="dir-grouped-first" checked />
+              <span>Show grouped first</span>
+            </label>
+            <select id="dir-source-filter" aria-label="Filter broker directory by source or tag">
+              <option value="">All directories</option>
+              <option value="confirmed">Confirmed Exposure</option>
+              <option value="ca_cppa">CA CPPA</option>
+              <option value="optery">Optery Directory</option>
+              <option value="markramm">markramm</option>
+              <option value="email">Has Email</option>
+              <option value="web_form">Has Web Portal</option>
+              <option value="manual">Manual Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap mt-sm">
+          <table class="data-table directory-table">
+            <thead>
+              <tr>
+                <th><button type="button" class="sort-th-btn dir-sort-btn" data-dir-sort="name">Broker <span class="sort-ind">⇅</span></button></th>
+                <th><button type="button" class="sort-th-btn dir-sort-btn" data-dir-sort="category">Category &amp; Notes <span class="sort-ind">⇅</span></button></th>
+                <th><button type="button" class="sort-th-btn dir-sort-btn" data-dir-sort="sources">Directories <span class="sort-ind">⇅</span></button></th>
+                <th><button type="button" class="sort-th-btn dir-sort-btn" data-dir-sort="channel">Contact &amp; Opt-Out <span class="sort-ind">⇅</span></button></th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="directory-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   </main>
