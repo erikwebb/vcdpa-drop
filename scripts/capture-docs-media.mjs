@@ -150,6 +150,8 @@ try {
   await page.reload();
   await page.click("#tour-skip-btn");
   await page.click("#dismiss-hb638-banner-btn");
+  const cwsDismissBtn = page.locator("#dismiss-cws-banner-btn");
+  if (await cwsDismissBtn.isVisible()) await cwsDismissBtn.click();
   await injectOverlay(page);
 
   // 1. Data & Imports (empty state)

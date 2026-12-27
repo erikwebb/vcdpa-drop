@@ -848,7 +848,7 @@
       appeal_sent_at: null,
       appeal_due_date: null,
       events: [
-        { timestamp: nowIso, event_type: "created", from_status: "", to_status: "draft", note: "Logged via vcdpa-drop Companion." },
+        { timestamp: nowIso, event_type: "created", from_status: "", to_status: "draft", note: "Logged via Virginia VCDPA Deletion & Opt-Out Companion." },
         { timestamp: nowIso, event_type: "status_change", from_status: "draft", to_status: "sent", note: ref ? `Submitted via web portal (ref: ${ref})` : "Submitted via web portal" },
       ],
     };

@@ -175,4 +175,7 @@
     }
     return false;
   });
+
+  document.documentElement.dataset.vcdpaDropExtension = "1";
+  window.dispatchEvent(new CustomEvent("vcdpa-drop:extension-ready"));
 })();

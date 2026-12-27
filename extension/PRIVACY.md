@@ -1,6 +1,6 @@
-# Privacy Policy — vcdpa-drop Companion
+# Privacy Policy — Virginia VCDPA Deletion & Opt-Out Companion
 
-**vcdpa-drop Companion** collects, transmits, sells, and stores **zero personal data** on any external server.
+**Virginia VCDPA Deletion & Opt-Out Companion** collects, transmits, sells, and stores **zero personal data** on any external server.
 
 ## How Data Is Handled
 - **100% Local Storage:** All broker directories, consumer profile fields, exposure triage tags, and tracked request logs stay strictly inside your browser's `localStorage` (on `erikwebb.net/vcdpa-drop`) and `chrome.storage.local` (in the extension).
