@@ -220,6 +220,11 @@
         if (wHost && !sharedHosts.has(wHost) && (tabHost === wHost || tabHost.endsWith(`.${wHost}`))) {
           score = Math.max(score, 1);
         }
+        if (score > 0) {
+          const isConfirmed = (state.exposures[b.slug]?.status || "unreviewed") === "confirmed";
+          if (isConfirmed) score += 0.5;
+          if (!isTracked(b.slug)) score += 0.1;
+        }
         if (score > bestScore) {
           bestScore = score;
           best = b;
