@@ -18,6 +18,10 @@ Zero accounts. Zero servers. Zero outbound network requests — cryptographicall
 
 ## Screenshots
 
+**Animated Walkthrough** *(Data & Imports → Confirmed Triage → Sender Strategy → Web Portal Helper → Removal Funnel Tracker → Broker Directory)*:
+
+![vcdpa-drop Walkthrough](./docs/walkthrough.gif)
+
 **Live 1 → 2 → 3 VCDPA Request Generator** *(broker triage, per-broker alias preview, portal quick-copy, and statutory notice)*:
 
 ![vcdpa-drop Live Request Generator](./docs/screenshot-generator.png)
