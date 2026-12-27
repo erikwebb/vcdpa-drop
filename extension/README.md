@@ -2,6 +2,12 @@
 
 Optional Chrome / Brave / Edge Manifest V3 companion extension for [`vcdpa-drop`](../README.md). Runs **100% locally** with zero servers, zero logins, and automatic bidirectional sync with your browser’s `vcdpa-drop` workspace.
 
+## Screenshots
+
+| Portal Autofill & Quick-Copy | Automatic Local Sync | 45-Day Status Tracking |
+| --- | --- | --- |
+| ![Portal Autofill & Quick-Copy](./docs/01-portal-autofill-sidepanel.jpg) | ![Automatic Local Sync](./docs/02-auto-sync-app-and-panel.jpg) | ![45-Day Status Tracking](./docs/03-status-tracking-and-next-broker.jpg) |
+
 ## Features
 - **Automatic Zero-Network Sync:** `content-bridge.js` mirrors `vcdpa_drop_*_v1` between `localStorage` and `chrome.storage.local` on load, edits, and resets—including queueing offline updates when no `vcdpa-drop` tab is open.
 - **Per-Tab Side Panel:** Opens only on the tab where you click the toolbar icon (stays hidden on unrelated tabs).

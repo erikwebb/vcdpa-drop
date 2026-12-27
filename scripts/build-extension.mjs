@@ -51,7 +51,7 @@ try {
     sourceDir = tempStage;
   }
 
-  execFileSync("zip", ["-rq", zipPath, ".", "-x", "*.DS_Store"], {
+  execFileSync("zip", ["-rq", zipPath, ".", "-x", "*.DS_Store", "docs/*"], {
     cwd: sourceDir,
     stdio: "inherit",
   });
