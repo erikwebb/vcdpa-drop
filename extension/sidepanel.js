@@ -174,6 +174,58 @@
     "app.onetrust.com",
   ]);
 
+  const CONTROLLER_CLUSTERS = [
+    ["peopleconnect.us", "intelius.com", "truthfinder.com", "instantcheckmate.com", "ussearch.com", "zabasearch.com", "addresses.com", "classmates.com", "anywho.com", "publicrecordsnow.com", "allareacodes.com", "emailfinder.com", "phonesbook.com", "thecontrol.com"],
+    ["beenverified.com", "peoplelooker.com", "neighborwho.com", "numberguru.com", "ownerly.com", "bumper.com", "reversephonecheck.com"],
+    ["infotracer.com", "courtrecords.us", "staterecords.org", "countyrecords.org", "arrestfacts.com", "recordsfinder.com"],
+    ["whitepages.com", "411.com"],
+    ["lexisnexis.com", "accurint.com", "bridgerinsight.com"],
+    ["acxiom.com", "aboutthedata.com"],
+  ];
+
+  function getBrokerClusterKey(b) {
+    const hosts = [b.website, b.opt_out_url, b.suppression_portal_url, b.dsar_portal_url]
+      .filter(Boolean)
+      .map(normDomain);
+    for (let i = 0; i < CONTROLLER_CLUSTERS.length; i++) {
+      if (hosts.some((h) => CONTROLLER_CLUSTERS[i].some((d) => h === d || h.endsWith(`.${d}`)))) {
+        return `cluster:${i}`;
+      }
+    }
+    return "";
+  }
+
+  function normPortalPathUrl(u) {
+    if (!u) return "";
+    try {
+      const parsed = new URL(u);
+      const p = parsed.pathname.replace(/\/+$/, "");
+      if (!p || p === "/") return "";
+      return `${parsed.hostname.replace(/^www\./, "").toLowerCase()}${p.toLowerCase()}`;
+    } catch {
+      return "";
+    }
+  }
+
+  function getSiblingBrokers(broker) {
+    if (!broker) return [];
+    const clusterKey = getBrokerClusterKey(broker);
+    const portalKey = normPortalPathUrl(broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url);
+    const parentSlug = broker.parent_controller_slug || "";
+    return state.brokers.filter((other) => {
+      if (other.slug === broker.slug) return false;
+      if (state.exposures[other.slug]?.status === "false_positive") return false;
+      if (parentSlug && (other.slug === parentSlug || other.parent_controller_slug === parentSlug)) return true;
+      if (other.parent_controller_slug === broker.slug) return true;
+      if (clusterKey && getBrokerClusterKey(other) === clusterKey) return true;
+      if (portalKey) {
+        const otherPortal = normPortalPathUrl(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url);
+        if (otherPortal && otherPortal === portalKey) return true;
+      }
+      return false;
+    });
+  }
+
   function getSharedPortalHosts() {
     const shared = new Set(SHARED_PORTAL_HOSTS);
     const hostCounts = new Map();
@@ -537,6 +589,26 @@
       cardTitle.textContent = "Log Portal Submission";
       $("ref-input").placeholder = "Confirmation / ticket # (optional)";
     }
+
+    const cascadeLabel = $("ext-cascade-label");
+    if (cascadeLabel) {
+      const sibCandidates = latestReq
+        ? getSiblingBrokers(broker).filter((s) => {
+            const sr = getLatestRequest(s.slug);
+            return sr && (ALLOWED_TRANSITIONS[sr.status] || []).includes($("status-transition-select").value);
+          })
+        : getSiblingBrokers(broker).filter((s) => !isTracked(s.slug));
+      if (sibCandidates.length) {
+        const names = sibCandidates.slice(0, 3).map((s) => s.name).join(", ");
+        const extra = sibCandidates.length > 3 ? ` (+${sibCandidates.length - 3} more)` : "";
+        $("ext-cascade-text").textContent = latestReq
+          ? `Also update ${sibCandidates.length} sibling(s): ${names}${extra}`
+          : `Also mark ${sibCandidates.length} sibling(s) Sent: ${names}${extra}`;
+        cascadeLabel.classList.remove("hidden");
+      } else {
+        cascadeLabel.classList.add("hidden");
+      }
+    }
   }
 
   async function loadFromStorage() {
@@ -740,8 +812,45 @@
       ],
     };
     await chrome.runtime.sendMessage({ type: "queue_op", op: { type: "log_portal_sent", request: req } });
+
+    let sibCount = 0;
+    const cascadeChk = $("ext-cascade-siblings");
+    if (cascadeChk && !$("ext-cascade-label").classList.contains("hidden") && cascadeChk.checked) {
+      const untrackedSiblings = getSiblingBrokers(broker).filter((s) => !isTracked(s.slug));
+      for (const sib of untrackedSiblings) {
+        const sibResolved = resolveIncludedFields(sib);
+        const sibNotice = buildNotice(sib, sibResolved);
+        const sibSender = buildSenderEmail(sib);
+        const sibReq = {
+          broker_slug: sib.slug,
+          broker_name: sib.name,
+          broker_snapshot: { ...sib },
+          request_type: "deletion_and_opt_out",
+          status: "sent",
+          channel: "web_form",
+          portal_submission_ref: ref,
+          sender_email: sibSender,
+          recipient: sib.privacy_email || "",
+          subject: sibNotice.subject,
+          body: sibNotice.body,
+          created_at: nowIso,
+          sent_at: nowIso,
+          due_date: due,
+          extended: false,
+          appeal_sent_at: null,
+          appeal_due_date: null,
+          events: [
+            { timestamp: nowIso, event_type: "created", from_status: "", to_status: "draft", note: `Shared opt-out via ${broker.name}` },
+            { timestamp: nowIso, event_type: "status_change", from_status: "draft", to_status: "sent", note: `Shared opt-out via ${broker.name}${ref ? ` (ref: ${ref})` : ""}` },
+          ],
+        };
+        await chrome.runtime.sendMessage({ type: "queue_op", op: { type: "log_portal_sent", request: sibReq } });
+        sibCount += 1;
+      }
+    }
+
     $("ref-input").value = "";
-    $("tab-action-status").textContent = `Logged ${broker.name} as sent (due ${due}).`;
+    $("tab-action-status").textContent = `Logged ${broker.name}${sibCount ? ` (+${sibCount} sibling(s))` : ""} as sent (due ${due}).`;
     await loadFromStorage();
     await render(true);
   });
@@ -757,8 +866,24 @@
       type: "queue_op",
       op: { type: "transition_request", requestId: req.id, newStatus, note },
     });
+
+    let sibCount = 0;
+    const cascadeChk = $("ext-cascade-siblings");
+    if (cascadeChk && !$("ext-cascade-label").classList.contains("hidden") && cascadeChk.checked) {
+      for (const sib of getSiblingBrokers(broker)) {
+        const sr = getLatestRequest(sib.slug);
+        if (sr && (ALLOWED_TRANSITIONS[sr.status] || []).includes(newStatus)) {
+          await chrome.runtime.sendMessage({
+            type: "queue_op",
+            op: { type: "transition_request", requestId: sr.id, newStatus, note: note || `Shared opt-out via ${broker.name}` },
+          });
+          sibCount += 1;
+        }
+      }
+    }
+
     $("ref-input").value = "";
-    $("tab-action-status").textContent = `Updated ${broker.name} to ${newStatus.replace(/_/g, " ")}.`;
+    $("tab-action-status").textContent = `Updated ${broker.name}${sibCount ? ` (+${sibCount} sibling(s))` : ""} to ${newStatus.replace(/_/g, " ")}.`;
     await loadFromStorage();
     await render(true);
   });

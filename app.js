@@ -785,6 +785,58 @@
 
   // ── VCDPA Templates & Dispatch Builders ─────────────────────────────
 
+  const CONTROLLER_CLUSTERS = [
+    ["peopleconnect.us", "intelius.com", "truthfinder.com", "instantcheckmate.com", "ussearch.com", "zabasearch.com", "addresses.com", "classmates.com", "anywho.com", "publicrecordsnow.com", "allareacodes.com", "emailfinder.com", "phonesbook.com", "thecontrol.com"],
+    ["beenverified.com", "peoplelooker.com", "neighborwho.com", "numberguru.com", "ownerly.com", "bumper.com", "reversephonecheck.com"],
+    ["infotracer.com", "courtrecords.us", "staterecords.org", "countyrecords.org", "arrestfacts.com", "recordsfinder.com"],
+    ["whitepages.com", "411.com"],
+    ["lexisnexis.com", "accurint.com", "bridgerinsight.com"],
+    ["acxiom.com", "aboutthedata.com"],
+  ];
+
+  function getBrokerClusterKey(b) {
+    const hosts = [b.website, b.opt_out_url, b.suppression_portal_url, b.dsar_portal_url]
+      .filter(Boolean)
+      .map(normalizeDomain);
+    for (let i = 0; i < CONTROLLER_CLUSTERS.length; i++) {
+      if (hosts.some((h) => CONTROLLER_CLUSTERS[i].some((d) => h === d || h.endsWith(`.${d}`)))) {
+        return `cluster:${i}`;
+      }
+    }
+    return "";
+  }
+
+  function normPortalPathUrl(u) {
+    if (!u) return "";
+    try {
+      const parsed = new URL(u);
+      const p = parsed.pathname.replace(/\/+$/, "");
+      if (!p || p === "/") return "";
+      return `${parsed.hostname.replace(/^www\./, "").toLowerCase()}${p.toLowerCase()}`;
+    } catch {
+      return "";
+    }
+  }
+
+  function getSiblingBrokers(broker) {
+    if (!broker) return [];
+    const clusterKey = getBrokerClusterKey(broker);
+    const portalKey = normPortalPathUrl(broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url);
+    const parentSlug = broker.parent_controller_slug || "";
+    return state.brokers.filter((other) => {
+      if (other.slug === broker.slug) return false;
+      if (getExposure(other.slug).status === "false_positive") return false;
+      if (parentSlug && (other.slug === parentSlug || other.parent_controller_slug === parentSlug)) return true;
+      if (other.parent_controller_slug === broker.slug) return true;
+      if (clusterKey && getBrokerClusterKey(other) === clusterKey) return true;
+      if (portalKey) {
+        const otherPortal = normPortalPathUrl(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url);
+        if (otherPortal && otherPortal === portalKey) return true;
+      }
+      return false;
+    });
+  }
+
   function getSelectedBroker() {
     return state.brokers.find((b) => b.slug === state.selectedBrokerSlug) || state.brokers[0] || null;
   }
@@ -1669,6 +1721,16 @@
       }
     }
 
+    const siblings = getSiblingBrokers(b);
+    if (siblings.length) {
+      const previewNames = siblings.slice(0, 4).map((s) => s.name).join(", ");
+      const extra = siblings.length > 4 ? ` (+${siblings.length - 4} more)` : "";
+      box.appendChild(el("div", {
+        class: "child-links",
+        text: `Shared opt-out family (${siblings.length}): ${previewNames}${extra}`,
+      }));
+    }
+
     renderTriagePanel(b);
   }
 
@@ -1833,6 +1895,19 @@
       chipsBox.innerHTML = "";
       strictNote.classList.add("hidden");
       return;
+    }
+
+    const siblings = getSiblingBrokers(bundle.broker).filter((s) => !getLatestRequestForBroker(s.slug));
+    const cascadeLabel = $("portal-cascade-label");
+    if (cascadeLabel) {
+      if (siblings.length) {
+        const names = siblings.slice(0, 3).map((s) => s.name).join(", ");
+        const extra = siblings.length > 3 ? ` (+${siblings.length - 3} more)` : "";
+        $("portal-cascade-text").textContent = `Also mark ${siblings.length} shared-form sibling(s) Sent: ${names}${extra}`;
+        cascadeLabel.classList.remove("hidden");
+      } else {
+        cascadeLabel.classList.add("hidden");
+      }
     }
 
     const p = state.profile;
@@ -2367,13 +2442,55 @@
     const transitionNote = portalRef ? `Submitted via web portal (ref: ${portalRef})` : "Submitted via web portal";
     applySingleTransition(req, "sent", transitionNote);
     state.requests.unshift(req);
+
+    let cascadedCount = 0;
+    const cascadeChk = $("portal-cascade-siblings");
+    if (cascadeChk && !$("portal-cascade-label").classList.contains("hidden") && cascadeChk.checked) {
+      const untrackedSiblings = getSiblingBrokers(broker).filter((s) => !getLatestRequestForBroker(s.slug));
+      for (const sib of untrackedSiblings) {
+        const sibSender = buildSenderEmail(state.profile, sib);
+        const sibRendered = renderInitialNotice(state.profile, sib, state.requestType, sibSender);
+        const sibReq = {
+          id: nextRequestId(),
+          broker_slug: sib.slug,
+          broker_name: sib.name,
+          broker_snapshot: { ...sib },
+          request_type: state.requestType,
+          status: "draft",
+          channel: "web_form",
+          portal_submission_ref: portalRef,
+          sender_email: sibSender,
+          recipient: sib.privacy_email || "",
+          subject: sibRendered.subject,
+          body: sibRendered.body,
+          created_at: now,
+          sent_at: null,
+          due_date: null,
+          extended: false,
+          appeal_sent_at: null,
+          appeal_due_date: null,
+          events: [{
+            timestamp: now,
+            event_type: "created",
+            from_status: "",
+            to_status: "draft",
+            note: `Shared opt-out via ${broker.name}`,
+          }],
+        };
+        applySingleTransition(sibReq, "sent", `Shared opt-out via ${broker.name}${portalRef ? ` (ref: ${portalRef})` : ""}`);
+        state.requests.unshift(sibReq);
+        cascadedCount += 1;
+      }
+    }
+
     persistRequests();
     $("portal-inline-ref").value = "";
     $("portal-submission-ref").value = "";
     renderBrokerSelector();
     updateLivePreview();
     renderTracker();
-    showToast(`Logged portal submission for ${broker.name} — 45-day clock started (due ${req.due_date}).`);
+    const sibPart = cascadedCount ? ` (+${cascadedCount} sibling(s))` : "";
+    showToast(`Logged portal submission for ${broker.name}${sibPart} — 45-day clock started (due ${req.due_date}).`);
     if (state.profile.auto_advance_portal) {
       $("portal-next-btn").dataset.silent = "1";
       $("portal-next-btn").click();
