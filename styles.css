@@ -2803,6 +2803,17 @@ textarea { min-height: 76px; resize: vertical; }
   background: #e0edff;
 }
 
+.family-group-row {
+  background: var(--surface-muted, #f1f5f9);
+  font-size: 0.78rem;
+}
+
+.family-group-row td {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+
 .bulk-bar {
   display: flex;
   align-items: center;

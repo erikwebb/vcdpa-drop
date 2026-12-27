@@ -175,24 +175,30 @@
   ]);
 
   const CONTROLLER_CLUSTERS = [
-    ["peopleconnect.us", "intelius.com", "truthfinder.com", "instantcheckmate.com", "ussearch.com", "zabasearch.com", "addresses.com", "classmates.com", "anywho.com", "publicrecordsnow.com", "allareacodes.com", "emailfinder.com", "phonesbook.com", "thecontrol.com"],
-    ["beenverified.com", "peoplelooker.com", "neighborwho.com", "numberguru.com", "ownerly.com", "bumper.com", "reversephonecheck.com"],
-    ["infotracer.com", "courtrecords.us", "staterecords.org", "countyrecords.org", "arrestfacts.com", "recordsfinder.com"],
-    ["whitepages.com", "411.com"],
-    ["lexisnexis.com", "accurint.com", "bridgerinsight.com"],
-    ["acxiom.com", "aboutthedata.com"],
+    { label: "PeopleConnect", domains: ["peopleconnect.us", "intelius.com", "truthfinder.com", "instantcheckmate.com", "ussearch.com", "zabasearch.com", "addresses.com", "classmates.com", "anywho.com", "publicrecordsnow.com", "allareacodes.com", "emailfinder.com", "phonesbook.com", "thecontrol.com"] },
+    { label: "BeenVerified", domains: ["beenverified.com", "peoplelooker.com", "neighborwho.com", "numberguru.com", "ownerly.com", "bumper.com", "reversephonecheck.com"] },
+    { label: "InfoTracer", domains: ["infotracer.com", "courtrecords.us", "staterecords.org", "countyrecords.org", "arrestfacts.com", "recordsfinder.com"] },
+    { label: "National Data Analytics / SpyFly", domains: ["publicdatacheck.com", "publicrecordreports.com", "quickpublicrecords.com", "searchpublicrecords.com", "spyfly.com"] },
+    { label: "Whitepages", domains: ["whitepages.com", "411.com"] },
+    { label: "LexisNexis", domains: ["lexisnexis.com", "accurint.com", "bridgerinsight.com"] },
+    { label: "Acxiom", domains: ["acxiom.com", "aboutthedata.com"] },
   ];
 
-  function getBrokerClusterKey(b) {
+  function getBrokerClusterInfo(b) {
     const hosts = [b.website, b.opt_out_url, b.suppression_portal_url, b.dsar_portal_url]
       .filter(Boolean)
       .map(normDomain);
     for (let i = 0; i < CONTROLLER_CLUSTERS.length; i++) {
-      if (hosts.some((h) => CONTROLLER_CLUSTERS[i].some((d) => h === d || h.endsWith(`.${d}`)))) {
-        return `cluster:${i}`;
+      if (hosts.some((h) => CONTROLLER_CLUSTERS[i].domains.some((d) => h === d || h.endsWith(`.${d}`)))) {
+        return { key: `cluster:${i}`, label: CONTROLLER_CLUSTERS[i].label };
       }
     }
-    return "";
+    return null;
+  }
+
+  function normMailingAddr(addr) {
+    const norm = String(addr || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return norm.length >= 15 ? norm : "";
   }
 
   function normPortalPathUrl(u) {
@@ -207,23 +213,51 @@
     }
   }
 
-  function getSiblingBrokers(broker) {
+  function getDistinctiveOptOutPath(u) {
+    if (!u) return "";
+    try {
+      const p = new URL(u).pathname.replace(/\/+$/, "").toLowerCase();
+      const segs = p.split("/").filter(Boolean);
+      if (segs.length >= 2 && p.length >= 14) return p;
+      return "";
+    } catch {
+      return "";
+    }
+  }
+
+  function getSiblingMatches(broker) {
     if (!broker) return [];
-    const clusterKey = getBrokerClusterKey(broker);
+    const cluster = getBrokerClusterInfo(broker);
     const portalKey = normPortalPathUrl(broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url);
+    const distPath = getDistinctiveOptOutPath(broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url);
+    const email = String(broker.privacy_email || "").trim().toLowerCase();
+    const addr = normMailingAddr(broker.mailing_address);
     const parentSlug = broker.parent_controller_slug || "";
-    return state.brokers.filter((other) => {
-      if (other.slug === broker.slug) return false;
-      if (state.exposures[other.slug]?.status === "false_positive") return false;
-      if (parentSlug && (other.slug === parentSlug || other.parent_controller_slug === parentSlug)) return true;
-      if (other.parent_controller_slug === broker.slug) return true;
-      if (clusterKey && getBrokerClusterKey(other) === clusterKey) return true;
-      if (portalKey) {
-        const otherPortal = normPortalPathUrl(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url);
-        if (otherPortal && otherPortal === portalKey) return true;
+    const matches = [];
+    for (const other of state.brokers) {
+      if (other.slug === broker.slug) continue;
+      if (state.exposures[other.slug]?.status === "false_positive") continue;
+      let confidence = "";
+      if ((parentSlug && (other.slug === parentSlug || other.parent_controller_slug === parentSlug)) || other.parent_controller_slug === broker.slug) {
+        confidence = "high";
+      } else if (cluster && getBrokerClusterInfo(other)?.key === cluster.key) {
+        confidence = "high";
+      } else if (email && String(other.privacy_email || "").trim().toLowerCase() === email) {
+        confidence = "high";
+      } else if (addr && normMailingAddr(other.mailing_address) === addr) {
+        confidence = "high";
+      } else if (portalKey && normPortalPathUrl(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url) === portalKey) {
+        confidence = "high";
+      } else if (distPath && getDistinctiveOptOutPath(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url) === distPath) {
+        confidence = "medium";
       }
-      return false;
-    });
+      if (confidence) matches.push({ broker: other, confidence });
+    }
+    return matches;
+  }
+
+  function getSiblingBrokers(broker) {
+    return getSiblingMatches(broker).map((m) => m.broker);
   }
 
   function getSharedPortalHosts() {
@@ -592,18 +626,21 @@
 
     const cascadeLabel = $("ext-cascade-label");
     if (cascadeLabel) {
-      const sibCandidates = latestReq
-        ? getSiblingBrokers(broker).filter((s) => {
-            const sr = getLatestRequest(s.slug);
+      const sibMatches = latestReq
+        ? getSiblingMatches(broker).filter((m) => {
+            const sr = getLatestRequest(m.broker.slug);
             return sr && (ALLOWED_TRANSITIONS[sr.status] || []).includes($("status-transition-select").value);
           })
-        : getSiblingBrokers(broker).filter((s) => !isTracked(s.slug));
-      if (sibCandidates.length) {
-        const names = sibCandidates.slice(0, 3).map((s) => s.name).join(", ");
-        const extra = sibCandidates.length > 3 ? ` (+${sibCandidates.length - 3} more)` : "";
+        : getSiblingMatches(broker).filter((m) => !isTracked(m.broker.slug));
+      if (sibMatches.length) {
+        const names = sibMatches.slice(0, 3).map((m) => m.broker.name).join(", ");
+        const extra = sibMatches.length > 3 ? ` (+${sibMatches.length - 3} more)` : "";
+        const hasHigh = sibMatches.some((m) => m.confidence === "high");
+        const confNote = hasHigh ? "high confidence" : "medium confidence — verify";
+        $("ext-cascade-siblings").checked = hasHigh;
         $("ext-cascade-text").textContent = latestReq
-          ? `Also update ${sibCandidates.length} sibling(s): ${names}${extra}`
-          : `Also mark ${sibCandidates.length} sibling(s) Sent: ${names}${extra}`;
+          ? `Also update ${sibMatches.length} sibling(s) (${confNote}): ${names}${extra}`
+          : `Also mark ${sibMatches.length} sibling(s) Sent (${confNote}): ${names}${extra}`;
         cascadeLabel.classList.remove("hidden");
       } else {
         cascadeLabel.classList.add("hidden");

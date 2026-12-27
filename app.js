@@ -786,24 +786,31 @@
   // ── VCDPA Templates & Dispatch Builders ─────────────────────────────
 
   const CONTROLLER_CLUSTERS = [
-    ["peopleconnect.us", "intelius.com", "truthfinder.com", "instantcheckmate.com", "ussearch.com", "zabasearch.com", "addresses.com", "classmates.com", "anywho.com", "publicrecordsnow.com", "allareacodes.com", "emailfinder.com", "phonesbook.com", "thecontrol.com"],
-    ["beenverified.com", "peoplelooker.com", "neighborwho.com", "numberguru.com", "ownerly.com", "bumper.com", "reversephonecheck.com"],
-    ["infotracer.com", "courtrecords.us", "staterecords.org", "countyrecords.org", "arrestfacts.com", "recordsfinder.com"],
-    ["whitepages.com", "411.com"],
-    ["lexisnexis.com", "accurint.com", "bridgerinsight.com"],
-    ["acxiom.com", "aboutthedata.com"],
+    { label: "PeopleConnect", domains: ["peopleconnect.us", "intelius.com", "truthfinder.com", "instantcheckmate.com", "ussearch.com", "zabasearch.com", "addresses.com", "classmates.com", "anywho.com", "publicrecordsnow.com", "allareacodes.com", "emailfinder.com", "phonesbook.com", "thecontrol.com"] },
+    { label: "BeenVerified", domains: ["beenverified.com", "peoplelooker.com", "neighborwho.com", "numberguru.com", "ownerly.com", "bumper.com", "reversephonecheck.com"] },
+    { label: "InfoTracer", domains: ["infotracer.com", "courtrecords.us", "staterecords.org", "countyrecords.org", "arrestfacts.com", "recordsfinder.com"] },
+    { label: "National Data Analytics / SpyFly", domains: ["publicdatacheck.com", "publicrecordreports.com", "quickpublicrecords.com", "searchpublicrecords.com", "spyfly.com"] },
+    { label: "Whitepages", domains: ["whitepages.com", "411.com"] },
+    { label: "LexisNexis", domains: ["lexisnexis.com", "accurint.com", "bridgerinsight.com"] },
+    { label: "Acxiom", domains: ["acxiom.com", "aboutthedata.com"] },
   ];
 
-  function getBrokerClusterKey(b) {
+  function getBrokerClusterInfo(b) {
+    if (!b) return null;
     const hosts = [b.website, b.opt_out_url, b.suppression_portal_url, b.dsar_portal_url]
       .filter(Boolean)
       .map(normalizeDomain);
     for (let i = 0; i < CONTROLLER_CLUSTERS.length; i++) {
-      if (hosts.some((h) => CONTROLLER_CLUSTERS[i].some((d) => h === d || h.endsWith(`.${d}`)))) {
-        return `cluster:${i}`;
+      if (hosts.some((h) => CONTROLLER_CLUSTERS[i].domains.some((d) => h === d || h.endsWith(`.${d}`)))) {
+        return { key: `cluster:${i}`, label: CONTROLLER_CLUSTERS[i].label };
       }
     }
-    return "";
+    return null;
+  }
+
+  function normMailingAddr(addr) {
+    const norm = String(addr || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return norm.length >= 15 ? norm : "";
   }
 
   function normPortalPathUrl(u) {
@@ -818,23 +825,77 @@
     }
   }
 
-  function getSiblingBrokers(broker) {
+  function getDistinctiveOptOutPath(u) {
+    if (!u) return "";
+    try {
+      const p = new URL(u).pathname.replace(/\/+$/, "").toLowerCase();
+      const segs = p.split("/").filter(Boolean);
+      if (segs.length >= 2 && p.length >= 14) return p;
+      return "";
+    } catch {
+      return "";
+    }
+  }
+
+  function getBrokerFamilyGroup(b) {
+    if (!b) return null;
+    const cluster = getBrokerClusterInfo(b);
+    if (cluster) return cluster;
+    if (b.parent_controller_slug) {
+      const parent = state.brokers.find((x) => x.slug === b.parent_controller_slug);
+      return { key: `parent:${b.parent_controller_slug}`, label: parent ? parent.name : b.parent_controller_slug };
+    }
+    const email = String(b.privacy_email || "").trim().toLowerCase();
+    if (email) return { key: `email:${email}`, label: `Shared email (${email})` };
+    const addr = normMailingAddr(b.mailing_address);
+    if (addr) return { key: `addr:${addr}`, label: `Shared address (${b.mailing_address.trim().slice(0, 32)})` };
+    const portalUrl = normPortalPathUrl(b.suppression_portal_url || b.opt_out_url || b.dsar_portal_url);
+    if (portalUrl) return { key: `url:${portalUrl}`, label: `Shared portal (${portalUrl})` };
+    const distPath = getDistinctiveOptOutPath(b.suppression_portal_url || b.opt_out_url || b.dsar_portal_url);
+    if (distPath) return { key: `path:${distPath}`, label: `Shared form path (${distPath})` };
+    return null;
+  }
+
+  function getSiblingMatches(broker) {
     if (!broker) return [];
-    const clusterKey = getBrokerClusterKey(broker);
+    const cluster = getBrokerClusterInfo(broker);
     const portalKey = normPortalPathUrl(broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url);
+    const distPath = getDistinctiveOptOutPath(broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url);
+    const email = String(broker.privacy_email || "").trim().toLowerCase();
+    const addr = normMailingAddr(broker.mailing_address);
     const parentSlug = broker.parent_controller_slug || "";
-    return state.brokers.filter((other) => {
-      if (other.slug === broker.slug) return false;
-      if (getExposure(other.slug).status === "false_positive") return false;
-      if (parentSlug && (other.slug === parentSlug || other.parent_controller_slug === parentSlug)) return true;
-      if (other.parent_controller_slug === broker.slug) return true;
-      if (clusterKey && getBrokerClusterKey(other) === clusterKey) return true;
-      if (portalKey) {
-        const otherPortal = normPortalPathUrl(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url);
-        if (otherPortal && otherPortal === portalKey) return true;
+    const matches = [];
+    for (const other of state.brokers) {
+      if (other.slug === broker.slug) continue;
+      if (getExposure(other.slug).status === "false_positive") continue;
+      let confidence = "";
+      let reason = "";
+      if ((parentSlug && (other.slug === parentSlug || other.parent_controller_slug === parentSlug)) || other.parent_controller_slug === broker.slug) {
+        confidence = "high";
+        reason = "parent link";
+      } else if (cluster && getBrokerClusterInfo(other)?.key === cluster.key) {
+        confidence = "high";
+        reason = cluster.label;
+      } else if (email && String(other.privacy_email || "").trim().toLowerCase() === email) {
+        confidence = "high";
+        reason = "same privacy email";
+      } else if (addr && normMailingAddr(other.mailing_address) === addr) {
+        confidence = "high";
+        reason = "same mailing address";
+      } else if (portalKey && normPortalPathUrl(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url) === portalKey) {
+        confidence = "high";
+        reason = "same portal URL";
+      } else if (distPath && getDistinctiveOptOutPath(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url) === distPath) {
+        confidence = "medium";
+        reason = `same form path (${distPath})`;
       }
-      return false;
-    });
+      if (confidence) matches.push({ broker: other, confidence, reason });
+    }
+    return matches;
+  }
+
+  function getSiblingBrokers(broker) {
+    return getSiblingMatches(broker).map((m) => m.broker);
   }
 
   function getSelectedBroker() {
@@ -1721,13 +1782,15 @@
       }
     }
 
-    const siblings = getSiblingBrokers(b);
-    if (siblings.length) {
-      const previewNames = siblings.slice(0, 4).map((s) => s.name).join(", ");
-      const extra = siblings.length > 4 ? ` (+${siblings.length - 4} more)` : "";
+    const sibMatches = getSiblingMatches(b);
+    if (sibMatches.length) {
+      const previewNames = sibMatches.slice(0, 4).map((m) => m.broker.name).join(", ");
+      const extra = sibMatches.length > 4 ? ` (+${sibMatches.length - 4} more)` : "";
+      const hasHigh = sibMatches.some((m) => m.confidence === "high");
+      const confTag = hasHigh ? "High confidence" : "Medium confidence — verify";
       box.appendChild(el("div", {
         class: "child-links",
-        text: `Shared opt-out family (${siblings.length}): ${previewNames}${extra}`,
+        text: `Shared opt-out family (${sibMatches.length}, ${confTag}): ${previewNames}${extra}`,
       }));
     }
 
@@ -1897,13 +1960,16 @@
       return;
     }
 
-    const siblings = getSiblingBrokers(bundle.broker).filter((s) => !getLatestRequestForBroker(s.slug));
+    const sibMatches = getSiblingMatches(bundle.broker).filter((m) => !getLatestRequestForBroker(m.broker.slug));
     const cascadeLabel = $("portal-cascade-label");
     if (cascadeLabel) {
-      if (siblings.length) {
-        const names = siblings.slice(0, 3).map((s) => s.name).join(", ");
-        const extra = siblings.length > 3 ? ` (+${siblings.length - 3} more)` : "";
-        $("portal-cascade-text").textContent = `Also mark ${siblings.length} shared-form sibling(s) Sent: ${names}${extra}`;
+      if (sibMatches.length) {
+        const names = sibMatches.slice(0, 3).map((m) => m.broker.name).join(", ");
+        const extra = sibMatches.length > 3 ? ` (+${sibMatches.length - 3} more)` : "";
+        const hasHigh = sibMatches.some((m) => m.confidence === "high");
+        const confNote = hasHigh ? "high confidence" : "medium confidence — verify";
+        $("portal-cascade-siblings").checked = hasHigh;
+        $("portal-cascade-text").textContent = `Also mark ${sibMatches.length} shared-form sibling(s) Sent (${confNote}): ${names}${extra}`;
         cascadeLabel.classList.remove("hidden");
       } else {
         cascadeLabel.classList.add("hidden");
@@ -2632,7 +2698,7 @@
       return;
     }
 
-    rows.forEach((r) => {
+    const renderRow = (r, isChild = false) => {
       const overdue = isRequestOverdue(r);
       const isSelected = state.trackerSelected.has(r.id);
       const cb = el("input", {
@@ -2659,7 +2725,7 @@
       }, [
         el("td", { class: "col-check" }, [cb]),
         el("td", { text: r.id }),
-        el("td", {}, [
+        el("td", { style: isChild ? "padding-left:1.5rem;" : "" }, [
           el("strong", { text: r.broker_name }),
           el("div", { class: "muted-xs", text: r.sender_email }),
         ]),
@@ -2672,7 +2738,74 @@
         ]),
       ]);
       tbody.appendChild(tr);
-    });
+    };
+
+    const groupByFamily = Boolean($("tracker-group-families")?.checked);
+    if (!groupByFamily) {
+      rows.forEach((r) => renderRow(r, false));
+    } else {
+      state.collapsedFamilies = state.collapsedFamilies || new Set();
+      const groups = new Map();
+      for (const r of rows) {
+        const b = state.brokers.find((x) => x.slug === r.broker_slug) || r.broker_snapshot;
+        const fam = getBrokerFamilyGroup(b);
+        if (fam) {
+          if (!groups.has(fam.key)) groups.set(fam.key, { ...fam, rows: [] });
+          groups.get(fam.key).rows.push(r);
+        }
+      }
+      const renderedIds = new Set();
+      for (const r of rows) {
+        if (renderedIds.has(r.id)) continue;
+        const b = state.brokers.find((x) => x.slug === r.broker_slug) || r.broker_snapshot;
+        const fam = getBrokerFamilyGroup(b);
+        const grp = fam ? groups.get(fam.key) : null;
+        if (grp && grp.rows.length > 1) {
+          const isCollapsed = state.collapsedFamilies.has(grp.key);
+          const allSelected = grp.rows.every((gr) => state.trackerSelected.has(gr.id));
+          const gcb = el("input", {
+            type: "checkbox",
+            "aria-label": `Select all ${grp.rows.length} requests in ${grp.label}`,
+            onchange: (e) => {
+              grp.rows.forEach((gr) => {
+                if (e.target.checked) state.trackerSelected.add(gr.id);
+                else state.trackerSelected.delete(gr.id);
+              });
+              renderTracker();
+            },
+          });
+          gcb.checked = allSelected;
+          const toggleBtn = el("button", {
+            type: "button",
+            class: "btn btn-outline btn-xs",
+            text: isCollapsed ? `Expand (${grp.rows.length})` : "Collapse",
+            onclick: () => {
+              if (state.collapsedFamilies.has(grp.key)) state.collapsedFamilies.delete(grp.key);
+              else state.collapsedFamilies.add(grp.key);
+              renderTracker();
+            },
+          });
+          const statusSummary = Array.from(
+            grp.rows.reduce((m, gr) => m.set(gr.status, (m.get(gr.status) || 0) + 1), new Map()).entries()
+          ).map(([st, cnt]) => `${cnt} ${st.replace(/_/g, " ")}`).join(" • ");
+          tbody.appendChild(el("tr", { class: "family-group-row" }, [
+            el("td", { class: "col-check" }, [gcb]),
+            el("td", { colspan: 6 }, [
+              el("strong", { text: `${grp.label} (${grp.rows.length} requests)` }),
+              el("span", { class: "muted-xs", style: "margin-left:0.5rem;", text: statusSummary }),
+            ]),
+            el("td", {}, [toggleBtn]),
+          ]));
+          grp.rows.forEach((gr) => {
+            renderedIds.add(gr.id);
+            if (!isCollapsed) renderRow(gr, true);
+          });
+        } else {
+          renderedIds.add(r.id);
+          renderRow(r, false);
+        }
+      }
+    }
     updateCommunityStatsPreview();
   }
 
@@ -3400,6 +3533,7 @@
     });
 
     $("tracker-status-filter").addEventListener("change", renderTracker);
+    $("tracker-group-families")?.addEventListener("change", renderTracker);
 
     $("community-include-overdue-brokers").addEventListener("change", updateCommunityStatsPreview);
     $("copy-community-stats-btn").addEventListener("click", () => {
