@@ -13,6 +13,11 @@ const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, "manifest.json"),
 if (manifest.manifest_version !== 3 || !manifest.version) {
   throw new Error("Invalid extension/manifest.json: expected manifest_version 3 and version.");
 }
+if (!manifest.description || manifest.description.length > 132) {
+  throw new Error(
+    `Invalid extension/manifest.json: description must be 1–132 characters (got ${manifest.description?.length ?? 0}).`
+  );
+}
 
 for (const jsRel of ["background.js", "content-bridge.js", "sidepanel.js"]) {
   execFileSync(process.execPath, ["--check", path.join(EXT_DIR, jsRel)], { stdio: "pipe" });

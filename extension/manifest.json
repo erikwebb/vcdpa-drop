@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "vcdpa-drop Companion",
   "version": "0.1.0",
-  "description": "Private side-panel helper for vcdpa-drop portal opt-outs: automatic localStorage sync, strict-aware autofill, Profile URL capture, and 45-day submission logging.",
+  "description": "Private side-panel helper for vcdpa-drop opt-out portals: automatic sync, strict autofill, Profile URL, and status tracking.",
   "permissions": [
     "storage",
     "tabs",
