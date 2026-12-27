@@ -39,6 +39,13 @@ body {
   color: var(--text-strong);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
 .sub {
   margin: 0.1rem 0 0;
   font-size: 0.72rem;
@@ -93,12 +100,27 @@ body {
 .req-status-banner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.45rem;
   flex-wrap: wrap;
   padding: 0.42rem 0.55rem;
   border-radius: 8px;
   background: var(--bg);
   border: 1px solid var(--border);
+}
+
+.req-status-info {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.req-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
 }
 
 .transition-row {

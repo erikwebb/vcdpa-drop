@@ -419,7 +419,7 @@
     const portalLink = $("open-portal-link");
     if (portalUrl) {
       portalLink.href = portalUrl;
-      portalLink.textContent = broker.suppression_portal_url ? "Open Suppression Center ↗" : "Open Opt-Out Portal ↗";
+      portalLink.textContent = broker.suppression_portal_url ? "Open Suppression Center" : "Open Opt-Out Portal";
       portalLink.classList.remove("hidden");
     } else {
       portalLink.classList.add("hidden");
@@ -505,6 +505,7 @@
       const due = latestReq.status === "appealed" ? latestReq.appeal_due_date : latestReq.due_date;
       const refPart = latestReq.portal_submission_ref ? ` • Ref: ${latestReq.portal_submission_ref}` : "";
       $("req-status-meta").textContent = `${due ? `Due ${due}` : "No clock"}${refPart}`;
+      $("undo-status-btn").classList.toggle("hidden", !Array.isArray(latestReq.events) || latestReq.events.length <= 1);
       statusBanner.classList.remove("hidden");
 
       const allowed = ALLOWED_TRANSITIONS[latestReq.status] || [];
@@ -757,6 +758,34 @@
     await render(true);
   });
 
+  $("undo-status-btn").addEventListener("click", async () => {
+    const broker = state.brokers.find((b) => b.slug === state.selectedSlug);
+    if (!broker) return;
+    const req = getLatestRequest(broker.slug);
+    if (!req) return;
+    await chrome.runtime.sendMessage({
+      type: "queue_op",
+      op: { type: "undo_request_status", requestId: req.id },
+    });
+    $("tab-action-status").textContent = `Undid last status change for ${broker.name}.`;
+    await loadFromStorage();
+    await render(true);
+  });
+
+  $("reset-status-btn").addEventListener("click", async () => {
+    const broker = state.brokers.find((b) => b.slug === state.selectedSlug);
+    if (!broker) return;
+    const req = getLatestRequest(broker.slug);
+    if (!req) return;
+    await chrome.runtime.sendMessage({
+      type: "queue_op",
+      op: { type: "reset_request", requestId: req.id },
+    });
+    $("tab-action-status").textContent = `Reset ${broker.name} back to Not Started.`;
+    await loadFromStorage();
+    await render(true);
+  });
+
   document.querySelectorAll("#ext-filter-chips .fchip").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activeFilter = btn.dataset.filter || "all";
@@ -805,6 +834,10 @@
     setTimeout(() => { btn.textContent = origLabel; }, 1100);
   }
 
+  $("hide-panel-btn")?.addEventListener("click", () => {
+    window.close();
+  });
+
   $("copy-subject-btn").addEventListener("click", async () => {
     const broker = state.brokers.find((b) => b.slug === state.selectedSlug);
     if (!broker) return;
@@ -819,14 +852,7 @@
     await flashBtnCopy("copy-body-btn", notice.body, "Copy Body");
   });
 
-  $("next-broker-btn").addEventListener("click", async () => {
-    const nextSlug = pickNextBrokerSlug(state.selectedSlug);
-    state.selectedSlug = nextSlug;
-    const nextBroker = state.brokers.find((b) => b.slug === nextSlug);
-    await render(true);
-    if (!nextBroker) return;
-
-    const portalUrl = nextBroker.suppression_portal_url || nextBroker.opt_out_url || nextBroker.dsar_portal_url;
+  async function openPortalUrlInTab(portalUrl, brokerName) {
     if (!portalUrl || !/^https?:\/\//i.test(portalUrl)) return;
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -837,14 +863,63 @@
       } else {
         await chrome.tabs.create({ url: portalUrl });
       }
-      $("tab-action-status").textContent = `Opened ${nextBroker.name} portal.`;
+      $("tab-action-status").textContent = `Opened ${brokerName} portal.`;
     } catch {
       /* ignore tab navigation error */
     }
+  }
+
+  $("open-portal-link").addEventListener("click", async (e) => {
+    e.preventDefault();
+    const broker = state.brokers.find((b) => b.slug === state.selectedSlug);
+    if (!broker) return;
+    const portalUrl = broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url;
+    await openPortalUrlInTab(portalUrl, broker.name);
   });
 
+  $("next-broker-btn").addEventListener("click", async () => {
+    const nextSlug = pickNextBrokerSlug(state.selectedSlug);
+    state.selectedSlug = nextSlug;
+    const nextBroker = state.brokers.find((b) => b.slug === nextSlug);
+    await render(true);
+    if (!nextBroker) return;
+
+    const portalUrl = nextBroker.suppression_portal_url || nextBroker.opt_out_url || nextBroker.dsar_portal_url;
+    await openPortalUrlInTab(portalUrl, nextBroker.name);
+  });
+
+  let panelWindowId = null;
+  let panelTabId = null;
+  chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => {
+    if (tab && !String(tab.url || "").startsWith("chrome-extension://")) {
+      panelWindowId = tab.windowId;
+      panelTabId = tab.id;
+    }
+  }).catch(() => {});
+
   chrome.storage.onChanged.addListener(() => { loadFromStorage(); });
-  chrome.tabs.onActivated.addListener(() => { render(); });
+  chrome.tabs.onActivated.addListener(async (activeInfo) => {
+    if (
+      panelWindowId !== null &&
+      activeInfo.windowId === panelWindowId &&
+      panelTabId !== null &&
+      activeInfo.tabId !== panelTabId
+    ) {
+      try {
+        const tab = await chrome.tabs.get(activeInfo.tabId);
+        if (tab?.openerTabId === panelTabId) {
+          panelTabId = tab.id;
+          render();
+          return;
+        }
+      } catch {
+        /* ignore */
+      }
+      window.close();
+      return;
+    }
+    render();
+  });
   chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
     if (tab?.active && (changeInfo.url || changeInfo.status === "complete")) {
       render();

@@ -12,7 +12,10 @@
       <h1>vcdpa-drop Companion</h1>
       <p id="sync-status" class="sub">Waiting for vcdpa-drop tab…</p>
     </div>
-    <span id="strict-badge" class="badge badge-ok">Strict ON</span>
+    <div class="header-actions">
+      <span id="strict-badge" class="badge badge-ok">Strict ON</span>
+      <button id="hide-panel-btn" class="btn btn-outline btn-xs" type="button" title="Hide side panel">Hide</button>
+    </div>
   </header>
 
   <main class="panel-main">
@@ -39,11 +42,17 @@
         <select id="broker-select" aria-label="Select broker"></select>
         <p id="tab-mismatch-note" class="mismatch-note hidden"></p>
         <div id="request-status-banner" class="req-status-banner hidden">
-          <span id="req-status-pill" class="badge">sent</span>
-          <span id="req-status-meta" class="muted-xs"></span>
+          <div class="req-status-info">
+            <span id="req-status-pill" class="badge">sent</span>
+            <span id="req-status-meta" class="muted-xs"></span>
+          </div>
+          <div class="req-status-actions">
+            <button id="undo-status-btn" class="btn btn-outline btn-xs hidden" type="button" title="Undo last status change">Undo</button>
+            <button id="reset-status-btn" class="btn btn-outline btn-xs" type="button" title="Reset logged request back to Not Started">Reset</button>
+          </div>
         </div>
         <div class="broker-links">
-          <a id="open-portal-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm btn-full hidden">Open Opt-Out Portal ↗</a>
+          <a id="open-portal-link" href="#" class="btn btn-primary btn-sm btn-full hidden">Open Opt-Out Portal</a>
         </div>
         <p id="broker-notes" class="notes hidden"></p>
       </div>

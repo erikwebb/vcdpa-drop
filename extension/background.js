@@ -86,6 +86,31 @@ function applyOpToCachedStorage(data, op) {
     if (target && applyTransition(target, op.newStatus, op.note || "")) {
       next.vcdpa_drop_requests_v1 = requests;
     }
+  } else if (op.type === "undo_request_status" && op.requestId) {
+    const requests = (data.vcdpa_drop_requests_v1 || []).map((r) => ({ ...r }));
+    const target = requests.find((r) => Number(r.id) === Number(op.requestId));
+    if (target && Array.isArray(target.events) && target.events.length > 1) {
+      const last = target.events[target.events.length - 1];
+      if (last?.from_status) {
+        if (target.status === "extended_45d" && target.sent_at) {
+          target.extended = false;
+          const d = new Date(`${target.sent_at.slice(0, 10)}T12:00:00Z`);
+          d.setUTCDate(d.getUTCDate() + 45);
+          target.due_date = d.toISOString().slice(0, 10);
+        } else if (target.status === "appealed") {
+          delete target.appeal_sent_at;
+          delete target.appeal_due_date;
+        }
+        target.status = last.from_status;
+        target.events = target.events.slice(0, -1);
+        next.vcdpa_drop_requests_v1 = requests;
+      }
+    }
+  } else if (op.type === "reset_request" && op.requestId) {
+    const requests = (data.vcdpa_drop_requests_v1 || []).filter(
+      (r) => Number(r.id) !== Number(op.requestId)
+    );
+    next.vcdpa_drop_requests_v1 = requests;
   }
   return next;
 }

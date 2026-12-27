@@ -76,6 +76,33 @@
       localStorage.setItem("vcdpa_drop_requests_v1", JSON.stringify(requests));
       return true;
     }
+    if (op.type === "undo_request_status" && op.requestId) {
+      const requests = safeParse(localStorage.getItem("vcdpa_drop_requests_v1"), []);
+      const req = requests.find((r) => Number(r.id) === Number(op.requestId));
+      if (!req || !Array.isArray(req.events) || req.events.length <= 1) return false;
+      const last = req.events[req.events.length - 1];
+      if (!last?.from_status) return false;
+      if (req.status === "extended_45d" && req.sent_at) {
+        req.extended = false;
+        const d = new Date(`${req.sent_at.slice(0, 10)}T12:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + 45);
+        req.due_date = d.toISOString().slice(0, 10);
+      } else if (req.status === "appealed") {
+        delete req.appeal_sent_at;
+        delete req.appeal_due_date;
+      }
+      req.status = last.from_status;
+      req.events = req.events.slice(0, -1);
+      localStorage.setItem("vcdpa_drop_requests_v1", JSON.stringify(requests));
+      return true;
+    }
+    if (op.type === "reset_request" && op.requestId) {
+      const requests = safeParse(localStorage.getItem("vcdpa_drop_requests_v1"), []).filter(
+        (r) => Number(r.id) !== Number(op.requestId)
+      );
+      localStorage.setItem("vcdpa_drop_requests_v1", JSON.stringify(requests));
+      return true;
+    }
     return false;
   }
 
