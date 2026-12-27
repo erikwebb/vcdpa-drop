@@ -1,4 +1,4 @@
-# vcdpa-drop Companion (Manifest V3 Extension)
+# Virginia VCDPA Deletion & Opt-Out Companion (Manifest V3 Extension)
 
 Optional Chrome / Brave / Edge Manifest V3 companion extension for [`vcdpa-drop`](../README.md). Runs **100% locally** with zero servers, zero logins, and automatic bidirectional sync with your browser’s `vcdpa-drop` workspace.
 

@@ -119,6 +119,25 @@
       </div>
     </div>
 
+    <!-- Auto-recommended Chrome Extension Banner (shown on desktop Chromium browsers unless installed or dismissed) -->
+    <div id="cws-promo-banner" class="civic-banner civic-slim hidden" role="region" aria-label="Chrome browser extension recommendation">
+      <div class="civic-text">
+        <span class="civic-icon" aria-hidden="true">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+        </span>
+        <div>
+          <strong>Using Chrome? Speed up portal opt-outs:</strong>
+          <span>Install the <strong>Virginia VCDPA Deletion &amp; Opt-Out Companion</strong> for side-panel Quick-Copy, one-click form autofill, and automatic <code>localStorage</code> sync.</span>
+        </div>
+      </div>
+      <div class="civic-actions">
+        <a href="https://chromewebstore.google.com/detail/vcdpa-drop-companion/fbcoehpanfdfhalkpiopkobnmnpkibgp" target="_blank" rel="noopener noreferrer" class="btn civic-cta-primary btn-sm">Add to Chrome ↗</a>
+        <button id="dismiss-cws-banner-btn" class="civic-close" type="button" aria-label="Dismiss Chrome extension recommendation">×</button>
+      </div>
+    </div>
+
     <!-- Collapsible Overview & Expectations Banner (open by default) -->
     <details id="overview-banner" class="overview-banner" open>
       <summary class="overview-summary">

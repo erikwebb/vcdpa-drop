@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXT_DIR = path.join(ROOT, "extension");
 
-test.describe("vcdpa-drop Companion MV3 Extension E2E", () => {
+test.describe("Virginia VCDPA Deletion & Opt-Out Companion MV3 Extension E2E", () => {
   test("auto-syncs site -> extension -> live write-back -> reset propagation", async () => {
     const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "vcdpa-ext-"));
     const bravePath = "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
