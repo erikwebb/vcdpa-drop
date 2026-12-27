@@ -1591,6 +1591,8 @@
     const list = filteredBrokers();
     renderFilterCounts();
 
+    const countBadge = $("directory-count-badge");
+    if (countBadge) countBadge.textContent = String(state.brokers.length);
     const sel = $("broker-select");
     sel.innerHTML = "";
     if (!list.length) {
@@ -1784,14 +1786,92 @@
 
     const sibMatches = getSiblingMatches(b);
     if (sibMatches.length) {
+      const fam = getBrokerFamilyGroup(b);
+      const famLabel = fam ? fam.label : "Shared opt-out family";
       const previewNames = sibMatches.slice(0, 4).map((m) => m.broker.name).join(", ");
       const extra = sibMatches.length > 4 ? ` (+${sibMatches.length - 4} more)` : "";
       const hasHigh = sibMatches.some((m) => m.confidence === "high");
       const confTag = hasHigh ? "High confidence" : "Medium confidence — verify";
       box.appendChild(el("div", {
         class: "child-links",
-        text: `Shared opt-out family (${sibMatches.length}, ${confTag}): ${previewNames}${extra}`,
+        text: `${famLabel} (${sibMatches.length} sibling(s), ${confTag}): ${previewNames}${extra}`,
       }));
+
+      const trackedSibs = sibMatches
+        .map((m) => ({ match: m, req: getLatestRequestForBroker(m.broker.slug) }))
+        .filter((x) => Boolean(x.req));
+      if (trackedSibs.length) {
+        const sibSummary = trackedSibs
+          .slice(0, 3)
+          .map((x) => `${x.match.broker.name} (${x.req.status.replace(/_/g, " ")})`)
+          .join(", ");
+        const sibExtra = trackedSibs.length > 3 ? ` (+${trackedSibs.length - 3} more)` : "";
+        const callout = el("div", { class: "family-status-callout" }, [
+          el("div", {}, [
+            el("strong", { text: `${b.name} is part of ${famLabel}. ` }),
+            el("span", { text: `You already have ${trackedSibs.length} tracked request(s) in this group: ${sibSummary}${sibExtra}.` }),
+          ]),
+        ]);
+        const actions = el("div", { class: "family-status-actions" });
+        if (!trackedReq) {
+          const lead = trackedSibs[0];
+          const targetStatus = lead.req.status === "draft" ? "sent" : lead.req.status;
+          actions.appendChild(el("button", {
+            type: "button",
+            class: "btn btn-outline btn-xs",
+            text: `Sync "${targetStatus.replace(/_/g, " ")}" from ${lead.match.broker.name}`,
+            onclick: () => {
+              const now = new Date().toISOString();
+              const senderEmail = buildSenderEmail(state.profile, b);
+              const rendered = renderInitialNotice(state.profile, b, state.requestType, senderEmail);
+              const syncedReq = {
+                id: nextRequestId(),
+                broker_slug: b.slug,
+                broker_name: b.name,
+                broker_snapshot: { ...b },
+                request_type: state.requestType,
+                status: "draft",
+                channel: lead.req.channel || "web_form",
+                portal_submission_ref: lead.req.portal_submission_ref || "",
+                sender_email: senderEmail,
+                recipient: b.privacy_email || "",
+                subject: rendered.subject,
+                body: rendered.body,
+                created_at: now,
+                sent_at: lead.req.sent_at || null,
+                due_date: lead.req.due_date || null,
+                extended: Boolean(lead.req.extended),
+                appeal_sent_at: lead.req.appeal_sent_at || null,
+                appeal_due_date: lead.req.appeal_due_date || null,
+                events: [{
+                  timestamp: now,
+                  event_type: "created",
+                  from_status: "",
+                  to_status: "draft",
+                  note: `Synced from ${famLabel} (${lead.match.broker.name})`,
+                }],
+              };
+              if (targetStatus !== "draft") {
+                applySingleTransition(syncedReq, targetStatus, `Synced from ${famLabel} (${lead.match.broker.name})`);
+              }
+              state.requests.unshift(syncedReq);
+              persistRequests();
+              renderBrokerSelector();
+              updateLivePreview();
+              renderTracker();
+              showToast(`Synced ${b.name} as ${targetStatus.replace(/_/g, " ")} from ${lead.match.broker.name}.`);
+            },
+          }));
+        }
+        actions.appendChild(el("button", {
+          type: "button",
+          class: "link-btn",
+          text: "View Group in Tracker →",
+          onclick: () => switchView("tracker"),
+        }));
+        callout.appendChild(actions);
+        box.appendChild(callout);
+      }
     }
 
     renderTriagePanel(b);
@@ -2712,13 +2792,13 @@
     syncTrackerBulkBar(rows);
     if (!rows.length) {
       tbody.appendChild(el("tr", {}, [
-        el("td", { colspan: 8, class: "muted-xs", text: "No tracked requests yet. Generate a notice and click \"Save to Tracker\"." }),
+        el("td", { colspan: 7, class: "muted-xs", text: "No tracked requests yet. Generate a notice and click \"Save to Tracker\"." }),
       ]));
       updateCommunityStatsPreview();
       return;
     }
 
-    const renderRow = (r, isChild = false) => {
+    const renderRow = (r, isChild = false, isLastChild = false) => {
       const overdue = isRequestOverdue(r);
       const isSelected = state.trackerSelected.has(r.id);
       const cb = el("input", {
@@ -2732,8 +2812,14 @@
         },
       });
       cb.checked = isSelected;
+      const rowCls = [
+        "selectable-row",
+        isSelected ? "row-selected" : "",
+        isChild ? "family-child-row" : "",
+        isLastChild ? "family-child-last" : "",
+      ].filter(Boolean).join(" ");
       const tr = el("tr", {
-        class: `selectable-row${isSelected ? " row-selected" : ""}`,
+        class: rowCls,
         onclick: (e) => {
           if (e.target.closest("button, a, input, label")) return;
           cb.checked = !cb.checked;
@@ -2744,10 +2830,9 @@
         },
       }, [
         el("td", { class: "col-check" }, [cb]),
-        el("td", { text: r.id }),
         el("td", { style: isChild ? "padding-left:1.5rem;" : "" }, [
           el("strong", { text: r.broker_name }),
-          el("div", { class: "muted-xs", text: r.sender_email }),
+          el("div", { class: "muted-xs", text: [r.sender_email, r.portal_submission_ref ? `Ref: ${r.portal_submission_ref}` : ""].filter(Boolean).join(" • ") }),
         ]),
         el("td", { text: r.request_type.replace(/_/g, " ") }),
         el("td", {}, [el("span", { class: computeStatusBadgeClass(r.status, overdue), text: r.status.replace(/_/g, " ") })]),
@@ -2781,6 +2866,11 @@
         const fam = getBrokerFamilyGroup(b);
         const grp = fam ? groups.get(fam.key) : null;
         if (grp && grp.rows.length > 1) {
+          if (tbody.children.length > 0) {
+            tbody.appendChild(el("tr", { class: "family-group-spacer", "aria-hidden": "true" }, [
+              el("td", { colspan: 7 }),
+            ]));
+          }
           const isCollapsed = state.collapsedFamilies.has(grp.key);
           const allSelected = grp.rows.every((gr) => state.trackerSelected.has(gr.id));
           const gcb = el("input", {
@@ -2798,27 +2888,86 @@
           const toggleBtn = el("button", {
             type: "button",
             class: "btn btn-outline btn-xs",
-            text: isCollapsed ? `Expand (${grp.rows.length})` : "Collapse",
+            style: "margin-right:0.5rem;",
+            text: isCollapsed ? `▸ Expand (${grp.rows.length})` : "▾ Collapse",
             onclick: () => {
               if (state.collapsedFamilies.has(grp.key)) state.collapsedFamilies.delete(grp.key);
               else state.collapsedFamilies.add(grp.key);
               renderTracker();
             },
           });
-          const statusSummary = Array.from(
-            grp.rows.reduce((m, gr) => m.set(gr.status, (m.get(gr.status) || 0) + 1), new Map()).entries()
-          ).map(([st, cnt]) => `${cnt} ${st.replace(/_/g, " ")}`).join(" • ");
+          const statusCounts = grp.rows.reduce((m, gr) => m.set(gr.status, (m.get(gr.status) || 0) + 1), new Map());
+          const statusSummary = Array.from(statusCounts.entries())
+            .map(([st, cnt]) => `${cnt} ${st.replace(/_/g, " ")}`)
+            .join(" • ");
+          const hasMixedStatuses = statusCounts.size > 1;
+
+          const leftSide = el("div", { class: "family-group-left" }, [
+            toggleBtn,
+            el("strong", { text: `${grp.label} (${grp.rows.length} requests)` }),
+            hasMixedStatuses ? el("span", { class: "badge badge-amber", text: "Mixed statuses" }) : null,
+            el("span", { class: "muted-xs", text: statusSummary }),
+          ]);
+
+          const rowChildren = [leftSide];
+          if (hasMixedStatuses) {
+            const syncStatuses = Array.from(new Set([
+              ...grp.rows.map((gr) => gr.status),
+              "sent",
+              "fulfilled",
+              "suppressed",
+              "not_found",
+              "extended_45d",
+            ]));
+            const syncSel = el("select", {
+              class: "family-sync-select",
+              "aria-label": `Set status across ${grp.label}`,
+              onclick: (e) => e.stopPropagation(),
+            }, syncStatuses.map((st) => el("option", {
+              value: st,
+              text: st === "fulfilled"
+                ? "fulfilled (data deleted)"
+                : st === "suppressed"
+                  ? "suppressed (hidden / opted out)"
+                  : st.replace(/_/g, " "),
+            })));
+            const syncBtn = el("button", {
+              type: "button",
+              class: "btn btn-outline btn-xs",
+              text: "Set Group Status",
+              onclick: (e) => {
+                e.stopPropagation();
+                const target = syncSel.value;
+                let updated = 0;
+                let skipped = 0;
+                for (const gr of grp.rows) {
+                  if (gr.status === target) continue;
+                  const res = applySingleTransition(gr, target, `Synced across ${grp.label} group`);
+                  if (res.ok) updated += 1;
+                  else skipped += 1;
+                }
+                if (updated) {
+                  persistRequests();
+                  renderBrokerSelector();
+                  updateLivePreview();
+                  renderTracker();
+                }
+                const skipMsg = skipped ? ` (${skipped} skipped)` : "";
+                showToast(`Synced ${updated} request(s) in ${grp.label} to ${target.replace(/_/g, " ")}${skipMsg}.`, updated === 0 && skipped > 0);
+              },
+            });
+            rowChildren.push(el("div", { class: "family-group-sync" }, [syncSel, syncBtn]));
+          }
+
           tbody.appendChild(el("tr", { class: "family-group-row" }, [
             el("td", { class: "col-check" }, [gcb]),
             el("td", { colspan: 6 }, [
-              el("strong", { text: `${grp.label} (${grp.rows.length} requests)` }),
-              el("span", { class: "muted-xs", style: "margin-left:0.5rem;", text: statusSummary }),
+              el("div", { class: "family-group-bar" }, rowChildren),
             ]),
-            el("td", {}, [toggleBtn]),
           ]));
-          grp.rows.forEach((gr) => {
+          grp.rows.forEach((gr, idx) => {
             renderedIds.add(gr.id);
-            if (!isCollapsed) renderRow(gr, true);
+            if (!isCollapsed) renderRow(gr, true, idx === grp.rows.length - 1);
           });
         } else {
           renderedIds.add(r.id);
@@ -3006,6 +3155,163 @@
 
   // ── View Switching ──────────────────────────────────────────────────
 
+  function renderDirectory() {
+    const tbody = $("directory-tbody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    const q = ($("dir-search-input")?.value || "").trim().toLowerCase();
+    const srcFilter = $("dir-source-filter")?.value || "";
+    let list = state.brokers.filter((b) => {
+      if (srcFilter === "confirmed" && getExposure(b.slug).status !== "confirmed") return false;
+      if (["ca_cppa", "optery", "markramm"].includes(srcFilter) && !(b.sources || []).some((s) => s.toLowerCase().includes(srcFilter))) return false;
+      if (["email", "web_form", "manual"].includes(srcFilter) && b.intake_method !== srcFilter) return false;
+      if (q) {
+        const hay = [b.name, b.dba, b.website, b.broker_type, b.notes, b.privacy_email, (b.sources || []).join(" ")].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sortKey = state.dirSort?.key || "";
+    const sortDir = state.dirSort?.dir === "desc" ? -1 : 1;
+    if (sortKey) {
+      const getVal = (b) => {
+        if (sortKey === "name") return (b.name || "").toLowerCase();
+        if (sortKey === "category") return (b.broker_type || b.notes || "").toLowerCase();
+        if (sortKey === "sources") return (b.sources || []).join(",").toLowerCase();
+        if (sortKey === "channel") return (b.intake_method || "").toLowerCase();
+        return "";
+      };
+      list.sort((a, b) => getVal(a).localeCompare(getVal(b), undefined, { numeric: true }) * sortDir);
+    }
+
+    document.querySelectorAll(".dir-sort-btn").forEach((btn) => {
+      const active = btn.dataset.dirSort === sortKey;
+      const ind = btn.querySelector(".sort-ind");
+      if (ind) ind.textContent = active ? (sortDir === 1 ? "▲" : "▼") : "⇅";
+      const th = btn.closest("th");
+      if (th) th.setAttribute("aria-sort", active ? (sortDir === 1 ? "ascending" : "descending") : "none");
+    });
+
+    if (!list.length) {
+      tbody.appendChild(el("tr", {}, [
+        el("td", { colspan: 5, class: "muted-xs", text: "No brokers match the current directory filter." }),
+      ]));
+      return;
+    }
+
+    const renderDirRow = (b, isChild = false, isLastChild = false) => {
+      const domain = normalizeDomain(b.website);
+      const portalUrl = b.suppression_portal_url || b.opt_out_url || b.dsar_portal_url;
+      const expStatus = getExposure(b.slug).status;
+      const brokerCell = el("td", { style: isChild ? "padding-left:1.5rem;" : "" }, [
+        el("strong", { text: b.name }),
+        domain ? el("div", { class: "muted-xs", text: domain }) : null,
+        b.dba ? el("div", { class: "muted-xs", text: `DBA: ${b.dba}` }) : null,
+        expStatus === "confirmed" ? el("span", { class: "badge badge-emerald", style: "margin-top:0.2rem;", text: "confirmed" }) : null,
+      ]);
+      const catCell = el("td", {}, [
+        b.broker_type ? el("div", { style: "font-weight:600;font-size:0.75rem;", text: b.broker_type }) : null,
+        b.notes ? el("div", { class: "muted-xs", text: b.notes.slice(0, 140) + (b.notes.length > 140 ? "…" : "") }) : (!b.broker_type ? el("span", { class: "muted-xs", text: "—" }) : null),
+      ]);
+      const srcCell = el("td", {}, (b.sources || []).length
+        ? (b.sources || []).map((s) => el("span", { class: "badge", style: "margin-right:0.25rem;margin-bottom:0.2rem;", text: s }))
+        : [el("span", { class: "muted-xs", text: "—" })]);
+      const contactCell = el("td", {}, [
+        el("div", {}, [el("span", { class: "badge", text: (b.intake_method || "manual").replace(/_/g, " ") })]),
+        b.privacy_email ? el("div", { class: "muted-xs", text: b.privacy_email }) : null,
+        portalUrl ? el("div", {}, [el("a", { href: portalUrl, target: "_blank", rel: "noopener noreferrer", class: "muted-xs", text: normalizeDomain(portalUrl) || "Portal ↗" })]) : null,
+        !b.privacy_email && !portalUrl && b.mailing_address ? el("div", { class: "muted-xs", text: b.mailing_address.slice(0, 60) }) : null,
+      ]);
+      const actionCell = el("td", {}, [
+        el("button", {
+          type: "button",
+          class: "btn btn-outline btn-xs",
+          text: "Load →",
+          onclick: () => {
+            state.selectedBrokerSlug = b.slug;
+            switchView("generator");
+            renderBrokerSelector();
+            updateLivePreview();
+          },
+        }),
+      ]);
+      const dirCls = [
+        isChild ? "family-child-row" : "",
+        isLastChild ? "family-child-last" : "",
+      ].filter(Boolean).join(" ");
+      tbody.appendChild(el("tr", { class: dirCls }, [brokerCell, catCell, srcCell, contactCell, actionCell]));
+    };
+
+    const groupByFamily = Boolean($("dir-group-families")?.checked);
+    if (!groupByFamily) {
+      list.forEach((b) => renderDirRow(b, false));
+      return;
+    }
+
+    state.collapsedDirFamilies = state.collapsedDirFamilies || new Set();
+    const groups = new Map();
+    for (const b of list) {
+      const fam = getBrokerFamilyGroup(b);
+      if (fam) {
+        if (!groups.has(fam.key)) groups.set(fam.key, { ...fam, items: [] });
+        groups.get(fam.key).items.push(b);
+      }
+    }
+    const groupedFirst = Boolean($("dir-grouped-first")?.checked);
+    const orderedList = groupedFirst
+      ? [
+          ...list.filter((b) => {
+            const fam = getBrokerFamilyGroup(b);
+            return fam && (groups.get(fam.key)?.items.length || 0) > 1;
+          }),
+          ...list.filter((b) => {
+            const fam = getBrokerFamilyGroup(b);
+            return !fam || (groups.get(fam.key)?.items.length || 0) <= 1;
+          }),
+        ]
+      : list;
+
+    const seen = new Set();
+    for (const b of orderedList) {
+      if (seen.has(b.slug)) continue;
+      const fam = getBrokerFamilyGroup(b);
+      const grp = fam ? groups.get(fam.key) : null;
+      if (grp && grp.items.length > 1) {
+        if (tbody.children.length > 0) {
+          tbody.appendChild(el("tr", { class: "family-group-spacer", "aria-hidden": "true" }, [
+            el("td", { colspan: 5 }),
+          ]));
+        }
+        const isCollapsed = state.collapsedDirFamilies.has(grp.key);
+        const toggleBtn = el("button", {
+          type: "button",
+          class: "btn btn-outline btn-xs",
+          style: "margin-right:0.5rem;",
+          text: isCollapsed ? `▸ Expand (${grp.items.length})` : "▾ Collapse",
+          onclick: () => {
+            if (state.collapsedDirFamilies.has(grp.key)) state.collapsedDirFamilies.delete(grp.key);
+            else state.collapsedDirFamilies.add(grp.key);
+            renderDirectory();
+          },
+        });
+        tbody.appendChild(el("tr", { class: "family-group-row" }, [
+          el("td", { colspan: 5 }, [
+            toggleBtn,
+            el("strong", { text: `${grp.label} (${grp.items.length} brokers)` }),
+          ]),
+        ]));
+        grp.items.forEach((item, idx) => {
+          seen.add(item.slug);
+          if (!isCollapsed) renderDirRow(item, true, idx === grp.items.length - 1);
+        });
+      } else {
+        seen.add(b.slug);
+        renderDirRow(b, false);
+      }
+    }
+  }
+
   function switchView(view) {
     state.activeView = view;
     document.querySelectorAll(".mode-tab").forEach((btn) => {
@@ -3013,10 +3319,11 @@
     });
     $("view-generator").classList.toggle("hidden", view !== "generator");
     $("view-tracker").classList.toggle("hidden", view !== "tracker");
-    const targetUrl = view === "tracker"
-      ? `${window.location.pathname}${window.location.search}#tracker`
-      : `${window.location.pathname}${window.location.search}`;
-    if (window.location.hash !== (view === "tracker" ? "#tracker" : "")) {
+    const dirView = $("view-directory");
+    if (dirView) dirView.classList.toggle("hidden", view !== "directory");
+    const targetHash = view === "tracker" ? "#tracker" : view === "directory" ? "#brokers" : "";
+    const targetUrl = `${window.location.pathname}${window.location.search}${targetHash}`;
+    if (window.location.hash !== targetHash) {
       try {
         history.replaceState(null, "", targetUrl);
       } catch {
@@ -3024,6 +3331,7 @@
       }
     }
     if (view === "tracker") renderTracker();
+    if (view === "directory") renderDirectory();
   }
 
   // ── Registry Import Handler ─────────────────────────────────────────
@@ -3569,6 +3877,21 @@
 
     $("tracker-status-filter").addEventListener("change", renderTracker);
     $("tracker-group-families")?.addEventListener("change", renderTracker);
+    $("dir-search-input")?.addEventListener("input", renderDirectory);
+    $("dir-source-filter")?.addEventListener("change", renderDirectory);
+    $("dir-group-families")?.addEventListener("change", renderDirectory);
+    $("dir-grouped-first")?.addEventListener("change", renderDirectory);
+    document.querySelectorAll(".dir-sort-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.dirSort;
+        if (!key) return;
+        const cur = state.dirSort || { key: "", dir: "asc" };
+        if (cur.key !== key) state.dirSort = { key, dir: "asc" };
+        else if (cur.dir === "asc") state.dirSort = { key, dir: "desc" };
+        else state.dirSort = { key: "", dir: "asc" };
+        renderDirectory();
+      });
+    });
     document.querySelectorAll(".sort-th-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.sort;
@@ -4267,9 +4590,12 @@
 
   if (window.location.hash === "#tracker") {
     switchView("tracker");
+  } else if (window.location.hash === "#brokers") {
+    switchView("directory");
   }
   window.addEventListener("hashchange", () => {
-    switchView(window.location.hash === "#tracker" ? "tracker" : "generator");
+    const h = window.location.hash;
+    switchView(h === "#tracker" ? "tracker" : h === "#brokers" ? "directory" : "generator");
   });
 
   if (!hasSeenTour() && !window.matchMedia("(max-width: 768px)").matches) {
