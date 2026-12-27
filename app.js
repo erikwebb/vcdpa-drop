@@ -2974,7 +2974,6 @@
     $("broker-search-input").addEventListener("input", (e) => {
       state.searchQuery = e.target.value;
       renderBrokerSelector();
-      renderScanDiffBanner(summary.scanDiff);
       updateLivePreview();
     });
 
@@ -3032,7 +3031,7 @@
       state.batchSelected.clear();
       persistBrokers();
       renderBrokerSelector();
-      renderScanDiffBanner(summary.scanDiff);
+      renderScanDiffBanner(null);
       updateLivePreview();
       showToast("Local broker directory cleared.");
     });
@@ -3125,7 +3124,6 @@
         });
       }
       renderBrokerSelector();
-      renderScanDiffBanner(summary.scanDiff);
       updateLivePreview();
       if (!silent) showToast(`Next portal: ${next.name}`);
     }
