@@ -123,18 +123,20 @@ test.describe("vcdpa-drop E2E", () => {
     await page.click("#toast-close-btn");
     await expect(page.locator("#toast")).toBeHidden();
 
-    // 2. Additive file import of CA CPPA CSV + Optery + markramm
-    await page.locator("#import-details summary").click();
-    await expect(page.locator("#import-details")).toHaveAttribute("open", "");
+    // 2. Additive file import of CA CPPA CSV + Optery + markramm via Data & Imports tab
+    await page.click('.mode-tab[data-view="imports"]');
+    await expect(page.locator("#import-details")).toBeVisible();
 
     await page.setInputFiles("#registry-file-input", path.join(FIXTURES, "sample_ca_cppa.csv"));
-    // Accordion must stay open on subsequent imports so summary is visible
-    await expect(page.locator("#import-details")).toHaveAttribute("open", "");
+    await expect(page.locator("#import-details")).toBeVisible();
     await expect(page.locator("#import-status-box")).toContainText("+3 new");
     await expect(page.locator("#import-status-box")).toContainText("1 merged");
+    await page.click('.mode-tab[data-view="generator"]');
     await expect(page.locator("#broker-total-count")).toHaveText("(5)");
 
+    await page.click('.mode-tab[data-view="imports"]');
     await page.setInputFiles("#registry-file-input", path.join(FIXTURES, "sample_optery.json"));
+    await page.click('.mode-tab[data-view="generator"]');
     await expect(page.locator("#broker-total-count")).toHaveText("(6)");
 
     await page.setInputFiles("#registry-file-input", path.join(FIXTURES, "sample_markramm.json"));
@@ -544,7 +546,7 @@ test.describe("vcdpa-drop E2E", () => {
 
     // Click "Import Registry to Enrich" and paste a directory record matching by normalized name (different slug)
     await page.click('#manual-lookup-banner button:has-text("Import Registry to Enrich")');
-    await expect(page.locator("#import-details")).toHaveAttribute("open", "");
+    await expect(page.locator("#import-details")).toBeVisible();
     await page.fill(
       "#paste-import-textarea",
       JSON.stringify([
@@ -561,6 +563,7 @@ test.describe("vcdpa-drop E2E", () => {
     );
     await page.click("#paste-import-btn");
     await expect(page.locator("#toast")).toContainText("Current broker enriched!");
+    await page.click('.mode-tab[data-view="generator"]');
     await expect(page.locator("#manual-lookup-banner")).toBeHidden();
     await expect(page.locator("#preview-meta")).toContainText("contact@coldbroker-nameonly.example");
     // Record #1 has a conflicting domain (coldbroker-enriched.example vs cold.example), so it stays distinct;
@@ -712,6 +715,9 @@ test.describe("vcdpa-drop E2E", () => {
 
     // Reloading on Generator selects the first alphabetical broker in Not Started (and keeps groups sorted A-Z)
     await page.reload();
+    // With tracked requests present, reload defaults to Tracked Requests; switch to Generator to check broker selection
+    await expect(page.locator("#view-tracker")).toBeVisible();
+    await page.click('.mode-tab[data-view="generator"]');
     await expect(page.locator('#intake-chips .chip[data-filter="all"]')).toHaveClass(/active/);
     await expect(page.locator("#broker-select")).toHaveValue("acme-people-example");
     const notStartedLabels = await page.locator('#broker-select optgroup[label="Not Started (5)"] option').allTextContents();
@@ -725,6 +731,7 @@ test.describe("vcdpa-drop E2E", () => {
     await page.selectOption("#broker-select", "example-data-example");
     await page.click('#triage-status-group button[data-triage="confirmed"]');
     await page.reload();
+    await page.click('.mode-tab[data-view="generator"]');
     await expect(page.locator('#intake-chips .chip[data-filter="confirmed"]')).toHaveClass(/active/);
     await expect(page.locator("#broker-select")).toHaveValue("example-data-example");
     await expect(page.locator("#identity-summary-pill")).toBeVisible();
@@ -760,7 +767,7 @@ test.describe("vcdpa-drop E2E", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(page.locator("#mobile-notice")).toBeHidden();
     await expect(page.locator(".mode-bar")).toBeVisible();
-    await expect(page.locator("#view-generator")).toBeVisible();
+    await expect(page.locator("#view-imports")).toBeVisible();
   });
 
   test("statutory rights, notice modes, request date, non-VA guard, and .eml/.md/.json downloads", async ({ page }) => {
@@ -1019,5 +1026,71 @@ test.describe("vcdpa-drop E2E", () => {
     await page.click("#reset-confirm-btn");
     const eventsAfterReset = await page.evaluate(() => window.__bridgeEvents);
     expect(eventsAfterReset.some(([t]) => t === "reset")).toBe(true);
+  });
+
+  test("Data & Imports SHA-256 history, Broker Directory grouping/sorting, and Tracker Mixed-status sync", async ({ page }) => {
+    await expect(page.locator("#tour-layer")).toBeVisible();
+    await page.click("#tour-skip-btn");
+
+    // 1. Data & Imports is left-most and initial default when 0 brokers loaded
+    await expect(page.locator(".mode-tab").first()).toHaveAttribute("data-view", "imports");
+    await expect(page.locator("#view-imports")).toBeVisible();
+
+    const familyPayload = JSON.stringify([
+      { name: "Intelius", website: "https://intelius.com", opt_out_url: "https://intelius.com/opt-out", exposure_status: "confirmed" },
+      { name: "TruthFinder", website: "https://truthfinder.com", opt_out_url: "https://truthfinder.com/opt-out", exposure_status: "confirmed" },
+      { name: "PublicDataCheck", website: "https://publicdatacheck.com/help-center/privacy-requests", opt_out_url: "https://publicdatacheck.com/help-center/privacy-requests", exposure_status: "confirmed" },
+      { name: "PublicRecordReports", website: "https://publicrecordreports.com/help-center/privacy-requests", opt_out_url: "https://publicrecordreports.com/help-center/privacy-requests", exposure_status: "unreviewed" },
+    ]);
+    await page.fill("#hero-paste-textarea", familyPayload);
+    await page.click("#hero-import-btn");
+    await expect(page.locator("#view-generator")).toBeVisible();
+
+    // Re-import exact same payload in Data & Imports -> duplicate hash badge appears
+    await page.click('.mode-tab[data-view="imports"]');
+    await expect(page.locator("#imports-tbody tr")).toHaveCount(1);
+    await page.fill("#paste-import-textarea", familyPayload);
+    await page.click("#paste-import-btn");
+    await expect(page.locator("#imports-tbody tr")).toHaveCount(2);
+    await expect(page.locator("#imports-tbody tr").first()).toContainText("Duplicate hash (already imported)");
+
+    // 2. Broker Directory tab: Group by Family, Show grouped first, sorting, and Load ->
+    await page.click('.mode-tab[data-view="directory"]');
+    await expect(page.locator("#view-directory")).toBeVisible();
+    await expect(page.locator("#dir-group-families")).toBeChecked();
+    await expect(page.locator("#dir-grouped-first")).toBeChecked();
+    await expect(page.locator("#directory-tbody")).toContainText("PeopleConnect (2 brokers)");
+    await expect(page.locator("#directory-tbody")).toContainText("National Data Analytics / SpyFly (2 brokers)");
+
+    await page.click('.dir-sort-btn[data-dir-sort="name"]');
+    await expect(page.locator('.dir-sort-btn[data-dir-sort="name"] .sort-ind')).toHaveText("▲");
+    await page.click('.dir-sort-btn[data-dir-sort="name"]');
+    await expect(page.locator('.dir-sort-btn[data-dir-sort="name"] .sort-ind')).toHaveText("▼");
+
+    await page.locator('#directory-tbody tr:has-text("Intelius") button:has-text("Load →")').click();
+    await expect(page.locator("#view-generator")).toBeVisible();
+    await expect(page.locator("#selected-broker-card")).toContainText("Intelius");
+
+    // 3. Log two different statuses for Intelius & TruthFinder -> Mixed statuses + Set Group Status in Tracker
+    await page.fill("#profile-name", "Pat Tester");
+    await page.fill("#profile-email", "pat@example.com");
+    await page.fill("#profile-city", "Richmond");
+
+    await page.click("#portal-cascade-siblings");
+    await page.click("#portal-mark-sent-btn");
+    await page.selectOption("#broker-select", "truthfinder-com");
+    await page.click("#save-tracker-btn");
+
+    await page.click('.mode-tab[data-view="tracker"]');
+    await expect(page.locator("#tracker-tbody")).toContainText("Mixed statuses");
+
+    // Reloading root URL with tracked requests defaults to Tracked Requests
+    await page.goto("/");
+    await expect(page.locator("#view-tracker")).toBeVisible();
+
+    // Set Group Status syncs TruthFinder (draft) -> sent
+    await page.locator(".family-sync-select").selectOption("sent");
+    await page.click('button:has-text("Set Group Status")');
+    await expect(page.locator("#tracker-tbody")).not.toContainText("Mixed statuses");
   });
 });
