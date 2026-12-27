@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>vcdpa-drop Companion</title>
+  <link rel="stylesheet" href="./sidepanel.css" />
+</head>
+<body>
+  <header class="panel-header">
+    <div>
+      <h1>vcdpa-drop Companion</h1>
+      <p id="sync-status" class="sub">Waiting for vcdpa-drop tab…</p>
+    </div>
+    <span id="strict-badge" class="badge badge-ok">Strict ON</span>
+  </header>
+
+  <main class="panel-main">
+    <section id="empty-state" class="card hidden">
+      <h2>No synced brokers yet</h2>
+      <p class="muted">
+        Open <strong>vcdpa-drop</strong> in any tab once (local or
+        <code>erikwebb.net/vcdpa-drop</code>) and your brokers, profile, and triage tags will sync automatically.
+      </p>
+    </section>
+
+    <section id="broker-view" class="stack hidden">
+      <div class="card stack-sm">
+        <div class="row-between">
+          <strong id="broker-name">—</strong>
+          <span id="broker-match-badge" class="badge">Queue</span>
+        </div>
+        <div id="ext-filter-chips" class="filter-chips" role="group" aria-label="Filter brokers">
+          <button class="fchip active" data-filter="confirmed" type="button">Confirmed <span id="fcount-confirmed">(0)</span></button>
+          <button class="fchip" data-filter="not_started" type="button">Not Started <span id="fcount-not-started">(0)</span></button>
+          <button class="fchip" data-filter="all" type="button">All <span id="fcount-all">(0)</span></button>
+        </div>
+        <input id="broker-search" type="search" placeholder="Search brokers by name or domain..." aria-label="Search brokers" />
+        <select id="broker-select" aria-label="Select broker"></select>
+        <p id="tab-mismatch-note" class="mismatch-note hidden"></p>
+        <div id="request-status-banner" class="req-status-banner hidden">
+          <span id="req-status-pill" class="badge">sent</span>
+          <span id="req-status-meta" class="muted-xs"></span>
+        </div>
+        <div class="broker-links">
+          <a id="open-portal-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm btn-full hidden">Open Opt-Out Portal ↗</a>
+        </div>
+        <p id="broker-notes" class="notes hidden"></p>
+      </div>
+
+      <div class="card stack-sm">
+        <div class="row-between">
+          <span class="label">Strict Quick-Copy</span>
+          <span id="strict-hidden-note" class="muted-xs hidden"></span>
+        </div>
+        <div id="chips" class="chips"></div>
+      </div>
+
+      <div class="card stack-sm">
+        <div class="row-between">
+          <span class="label">VCDPA Request Notice</span>
+          <div class="notice-actions">
+            <button id="copy-subject-btn" class="btn btn-outline btn-xs" type="button">Copy Subject</button>
+            <button id="copy-body-btn" class="btn btn-secondary btn-xs" type="button">Copy Body</button>
+          </div>
+        </div>
+        <details class="notice-preview">
+          <summary>Preview Request Body</summary>
+          <pre id="request-body-preview" class="body-pre"></pre>
+        </details>
+      </div>
+
+      <div class="card stack-sm">
+        <span class="label">Active Tab Actions (activeTab)</span>
+        <div class="grid-2">
+          <button id="autofill-btn" class="btn btn-secondary btn-sm" type="button">Fill Visible Fields</button>
+          <button id="save-url-btn" class="btn btn-outline btn-sm" type="button">Save Profile URL</button>
+        </div>
+        <p id="tab-action-status" class="muted-xs"></p>
+      </div>
+
+      <div class="card stack-sm">
+        <span class="label" id="submission-card-title">Log Portal Submission</span>
+        <div class="ref-row">
+          <input id="ref-input" type="text" placeholder="Confirmation / ticket # (optional)" />
+          <button id="detect-ref-btn" class="btn btn-outline btn-xs" type="button" title="Scan active tab for confirmation or ticket number">Detect #</button>
+        </div>
+        <div id="status-transition-row" class="transition-row hidden">
+          <select id="status-transition-select" aria-label="Next request status"></select>
+          <button id="update-status-btn" class="btn btn-primary btn-xs" type="button">Update Status</button>
+        </div>
+        <div class="grid-2">
+          <button id="mark-sent-btn" class="btn btn-emerald btn-sm" type="button">Save &amp; Mark Sent (45d)</button>
+          <button id="next-broker-btn" class="btn btn-outline btn-sm" type="button">Next Broker →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./sidepanel.js"></script>
+</body>
+</html>

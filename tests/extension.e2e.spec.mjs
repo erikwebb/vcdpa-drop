@@ -1,0 +1,86 @@
+import { chromium, expect, test } from "@playwright/test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const EXT_DIR = path.join(ROOT, "extension");
+
+test.describe("vcdpa-drop Companion MV3 Extension E2E", () => {
+  test("auto-syncs site -> extension -> live write-back -> reset propagation", async () => {
+    const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "vcdpa-ext-"));
+    const bravePath = "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
+    const launchOpts = process.env.CI || !fs.existsSync(bravePath)
+      ? { channel: "chromium", headless: true }
+      : { executablePath: bravePath, headless: true };
+    const context = await chromium.launchPersistentContext(userDataDir, {
+      ...launchOpts,
+      args: [
+        "--headless=new",
+        `--disable-extensions-except=${EXT_DIR}`,
+        `--load-extension=${EXT_DIR}`,
+      ],
+    });
+
+    try {
+      let [sw] = context.serviceWorkers();
+      if (!sw) sw = await context.waitForEvent("serviceworker", { timeout: 10_000 });
+      const extId = sw.url().split("/")[2];
+      expect(extId).toMatch(/^[a-p]{32}$/);
+
+      // 1. Open vcdpa-drop, skip tour, load demo brokers + identity + confirmed triage
+      const appPage = await context.newPage();
+      await appPage.goto("http://127.0.0.1:4173/");
+      await appPage.evaluate(() => localStorage.clear());
+      await appPage.reload();
+      await appPage.click("#tour-skip-btn");
+
+      await appPage.click("#hero-load-demo-btn");
+      await appPage.fill("#profile-name", "Jordan Taylor");
+      await appPage.fill("#profile-email", "jordan@example.net");
+      await appPage.fill("#profile-city", "Richmond");
+
+      await appPage.selectOption("#broker-select", "demo-bg-example");
+      await appPage.click('#triage-status-group button[data-triage="confirmed"]');
+      await appPage.click('#exposed-field-tags button[data-field="phone"]');
+      await appPage.locator('details.accordion:has(#profile-phone) > summary').click();
+      await appPage.fill("#profile-phone", "804-555-0148");
+
+      // 2. Open extension Side Panel and verify automatic sync
+      const panelPage = await context.newPage();
+      await panelPage.goto(`chrome-extension://${extId}/sidepanel.html`);
+      await expect(panelPage.locator("#sync-status")).toContainText("Auto-synced • 6 brokers");
+      await expect(panelPage.locator("#fcount-confirmed")).toHaveText("(1)");
+      await expect(panelPage.locator("#broker-select")).toHaveValue("demo-bg-example");
+      await expect(panelPage.locator("#chips")).toContainText("804-555-0148");
+      await expect(panelPage.locator("#request-body-preview")).toContainText("Demo Background Checks");
+
+      // 3. Log submission in Side Panel -> updates Side Panel status AND open vcdpa-drop tab live
+      await panelPage.fill("#ref-input", "EXT-LIVE-42");
+      await panelPage.click("#mark-sent-btn");
+      await expect(panelPage.locator("#request-status-banner")).toBeVisible();
+      await expect(panelPage.locator("#req-status-pill")).toHaveText("sent");
+      await expect(panelPage.locator("#req-status-meta")).toContainText("Ref: EXT-LIVE-42");
+      await expect(panelPage.locator("#status-transition-row")).toBeVisible();
+
+      await expect(appPage.locator("#tracker-count-badge")).toHaveText("1");
+      await expect(appPage.locator("#selected-broker-card .broker-tracker-status")).toContainText("Ref: EXT-LIVE-42");
+
+      // 4. Status transition from Side Panel syncs back live
+      await panelPage.selectOption("#status-transition-select", "fulfilled");
+      await panelPage.click("#update-status-btn");
+      await expect(panelPage.locator("#req-status-pill")).toHaveText("fulfilled");
+      await expect(appPage.locator("#selected-broker-card .broker-tracker-status")).toContainText("fulfilled");
+
+      // 5. Reset App in vcdpa-drop clears extension storage automatically
+      await appPage.click("#topbar-reset-app-btn");
+      await appPage.click("#reset-select-all-btn");
+      await appPage.click("#reset-confirm-btn");
+      await expect(panelPage.locator("#empty-state")).toBeVisible();
+    } finally {
+      await context.close();
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+    }
+  });
+});

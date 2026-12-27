@@ -1,0 +1,83 @@
+name: Companion Extension
+
+on:
+  push:
+    branches: [main, feat/companion-extension]
+    paths:
+      - "extension/**"
+      - "app.js"
+      - "package.json"
+      - "scripts/build-extension.mjs"
+      - "tests/extension.e2e.spec.mjs"
+      - "tests/site-integrity.test.mjs"
+      - ".github/workflows/extension.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "extension/**"
+      - "app.js"
+      - "package.json"
+      - "scripts/build-extension.mjs"
+      - "tests/extension.e2e.spec.mjs"
+      - "tests/site-integrity.test.mjs"
+      - ".github/workflows/extension.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate manifest, scripts, and site integrity
+        run: |
+          node --check app.js
+          node --test tests/site-integrity.test.mjs
+
+      - name: Build unpacked extension zips (dev & store)
+        run: |
+          npm run build:ext
+          npm run build:ext:store
+
+      - name: Upload extension package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcdpa-drop-companion-extension
+          path: dist/vcdpa-drop-companion-v*.zip
+
+  extension-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Playwright devDependency
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run MV3 extension E2E tests
+        run: npm run test:ext
+
+      - name: Upload Playwright trace on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-playwright-trace
+          path: test-results/

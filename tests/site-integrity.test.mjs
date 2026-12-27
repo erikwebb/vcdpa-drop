@@ -240,3 +240,30 @@ test("synthetic sample fixtures are non-empty and valid", () => {
     assert.ok(Array.isArray(parsed) || (parsed && typeof parsed === "object"));
   }
 });
+
+test("companion MV3 extension manifest, icons, and scripts are valid", () => {
+  const extDir = path.join(ROOT, "extension");
+  const manifest = JSON.parse(fs.readFileSync(path.join(extDir, "manifest.json"), "utf8"));
+  assert.equal(manifest.manifest_version, 3);
+  assert.ok(Array.isArray(manifest.permissions) && manifest.permissions.includes("activeTab"));
+  assert.ok(manifest.permissions.includes("sidePanel"));
+  assert.ok(Array.isArray(manifest.host_permissions));
+  for (const hp of manifest.host_permissions) {
+    assert.equal(hp.includes("<all_urls>"), false, "Extension must not request <all_urls> host permission");
+  }
+  for (const rel of [
+    "background.js",
+    "content-bridge.js",
+    "sidepanel.html",
+    "sidepanel.css",
+    "sidepanel.js",
+    "icons/icon16.png",
+    "icons/icon48.png",
+    "icons/icon128.png",
+  ]) {
+    assert.ok(fs.existsSync(path.join(extDir, rel)), `Missing extension file: ${rel}`);
+  }
+  for (const jsRel of ["background.js", "content-bridge.js", "sidepanel.js"]) {
+    execFileSync(process.execPath, ["--check", path.join(extDir, jsRel)], { stdio: "pipe" });
+  }
+});

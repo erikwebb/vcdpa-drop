@@ -302,9 +302,18 @@
     state.selectedBrokerSlug = "";
   }
 
+  function emitBridgeEvent(name, detail = {}) {
+    try {
+      window.dispatchEvent(new CustomEvent(name, { detail }));
+    } catch {
+      /* ignore */
+    }
+  }
+
   function persistBrokers() {
     try {
       localStorage.setItem(STORAGE_KEYS.brokers, JSON.stringify(state.brokers));
+      emitBridgeEvent("vcdpa-drop:state-changed", { key: STORAGE_KEYS.brokers });
     } catch {
       /* ignore quota errors */
     }
@@ -313,6 +322,7 @@
   function persistRequests() {
     try {
       localStorage.setItem(STORAGE_KEYS.requests, JSON.stringify(state.requests));
+      emitBridgeEvent("vcdpa-drop:state-changed", { key: STORAGE_KEYS.requests });
     } catch {
       /* ignore quota errors */
     }
@@ -322,6 +332,7 @@
   function persistProfile() {
     try {
       localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(state.profile));
+      emitBridgeEvent("vcdpa-drop:state-changed", { key: STORAGE_KEYS.profile });
     } catch {
       /* ignore quota errors */
     }
@@ -330,6 +341,7 @@
   function persistExposures() {
     try {
       localStorage.setItem(STORAGE_KEYS.exposures, JSON.stringify(state.exposures));
+      emitBridgeEvent("vcdpa-drop:state-changed", { key: STORAGE_KEYS.exposures });
     } catch {
       /* ignore quota errors */
     }
@@ -3636,6 +3648,7 @@
     }
 
     if (!cleared.length) return;
+    emitBridgeEvent("vcdpa-drop:reset", { cleared });
     closeResetModal();
     updateTrackerBadge();
     renderBrokerSelector();
@@ -3852,6 +3865,21 @@
       btn.textContent = "Link Copied!";
       setTimeout(() => { btn.textContent = "Copy Link for Later"; }, 1800);
     }
+  });
+
+  window.addEventListener("vcdpa-drop:external-update", () => {
+    const storedExposures = safeJsonParse(localStorage.getItem(STORAGE_KEYS.exposures), null);
+    if (storedExposures && typeof storedExposures === "object" && !Array.isArray(storedExposures)) {
+      state.exposures = storedExposures;
+    }
+    const storedRequests = safeJsonParse(localStorage.getItem(STORAGE_KEYS.requests), null);
+    if (Array.isArray(storedRequests)) {
+      state.requests = storedRequests;
+    }
+    updateTrackerBadge();
+    renderBrokerSelector();
+    renderTracker();
+    updateLivePreview();
   });
 
   if (!hasSeenTour() && !window.matchMedia("(max-width: 768px)").matches) {

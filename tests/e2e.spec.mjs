@@ -946,4 +946,73 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#tracker-tbody tr")).toHaveCount(1);
     await expect(page.locator("#tracker-count-badge")).toHaveText("1");
   });
+
+  test("extension CustomEvent bridge emits state changes, reset, and live external-update reload", async ({ page }) => {
+    await expect(page.locator("#tour-layer")).toBeVisible();
+    await page.click("#tour-skip-btn");
+
+    await page.evaluate(() => {
+      window.__bridgeEvents = [];
+      window.addEventListener("vcdpa-drop:state-changed", (e) => window.__bridgeEvents.push(["changed", e.detail?.key]));
+      window.addEventListener("vcdpa-drop:reset", (e) => window.__bridgeEvents.push(["reset", e.detail?.cleared || []]));
+    });
+
+    await page.click("#hero-load-demo-btn");
+    await page.fill("#profile-name", "Bridge Tester");
+    await page.fill("#profile-email", "bridge@example.net");
+    await page.fill("#profile-city", "Richmond");
+
+    const changed = await page.evaluate(() => window.__bridgeEvents);
+    expect(changed.some(([t, k]) => t === "changed" && k === "vcdpa_drop_brokers_v1")).toBe(true);
+    expect(changed.some(([t, k]) => t === "changed" && k === "vcdpa_drop_profile_v1")).toBe(true);
+
+    // Simulate companion extension writing back a profile_url + sent request and firing external-update
+    await page.selectOption("#broker-select", "demo-bg-example");
+    await page.evaluate(() => {
+      const exposures = JSON.parse(localStorage.getItem("vcdpa_drop_exposures_v1") || "{}");
+      exposures["demo-bg-example"] = {
+        broker_slug: "demo-bg-example",
+        status: "confirmed",
+        discovery_source: "extension",
+        discovered_at: "2026-12-26",
+        exposed_fields: [],
+        evidence_note: "",
+        profile_url: "https://demo-bg.example/name/bridge-tester-va",
+      };
+      localStorage.setItem("vcdpa_drop_exposures_v1", JSON.stringify(exposures));
+
+      const requests = JSON.parse(localStorage.getItem("vcdpa_drop_requests_v1") || "[]");
+      requests.unshift({
+        id: 1,
+        broker_slug: "demo-bg-example",
+        broker_name: "Demo Background Checks",
+        request_type: "delete_and_opt_out",
+        status: "sent",
+        channel: "web_form",
+        portal_submission_ref: "EXT-9001",
+        sender_email: "bridge+vcdpa-drop-demo-bg-example@example.net",
+        recipient: "",
+        subject: "VCDPA Request",
+        body: "Test",
+        created_at: "2026-12-26T12:00:00Z",
+        sent_at: "2026-12-26T12:00:00Z",
+        due_date: "2027-02-09",
+        extended: false,
+        events: [],
+      });
+      localStorage.setItem("vcdpa_drop_requests_v1", JSON.stringify(requests));
+      window.dispatchEvent(new CustomEvent("vcdpa-drop:external-update"));
+    });
+
+    await expect(page.locator("#tracker-count-badge")).toHaveText("1");
+    await expect(page.locator("#selected-broker-card .broker-tracker-status")).toContainText("Ref: EXT-9001");
+    await expect(page.locator('#selected-broker-card a.broker-link[href="https://demo-bg.example/name/bridge-tester-va"]')).toBeVisible();
+
+    // Verify reset emits vcdpa-drop:reset
+    await page.click("#topbar-reset-app-btn");
+    await page.click("#reset-select-all-btn");
+    await page.click("#reset-confirm-btn");
+    const eventsAfterReset = await page.evaluate(() => window.__bridgeEvents);
+    expect(eventsAfterReset.some(([t]) => t === "reset")).toBe(true);
+  });
 });
