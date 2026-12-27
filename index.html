@@ -749,6 +749,24 @@
     <section id="view-tracker" class="hidden">
       <div id="tracker-kpis" class="kpi-grid"></div>
 
+      <div id="tracker-funnel" class="card funnel-card hidden" aria-live="polite">
+        <div class="funnel-head">
+          <strong style="font-size:0.84rem;">Removal Funnel</strong>
+          <div id="tracker-quick-chips" class="chip-row" style="margin:0;" role="group" aria-label="Quick deadline filters">
+            <button class="chip active" data-tfilter="" type="button">All</button>
+            <button class="chip" data-tfilter="due_overdue" type="button">Due / Overdue <span id="tfcount-due-overdue">(0)</span></button>
+            <button class="chip" data-tfilter="due_week" type="button">Due This Week <span id="tfcount-due-week">(0)</span></button>
+            <button class="chip" data-tfilter="needs_action" type="button">Appeal / AG Ready <span id="tfcount-needs-action">(0)</span></button>
+          </div>
+        </div>
+        <div class="funnel-track" aria-hidden="true">
+          <div id="funnel-seg-done" class="funnel-seg funnel-seg-done"></div>
+          <div id="funnel-seg-active" class="funnel-seg funnel-seg-active"></div>
+          <div id="funnel-seg-attention" class="funnel-seg funnel-seg-attention"></div>
+        </div>
+        <div id="funnel-legend" class="funnel-legend muted-xs"></div>
+      </div>
+
       <div class="card">
         <div class="tracker-toolbar">
           <div class="tracker-title-group">

@@ -2794,8 +2794,51 @@
       ]));
     });
 
+    const total = Math.max(1, state.requests.length);
+    const attentionCount = state.requests.filter((r) => isRequestOverdue(r) || r.status === "denied" || r.status === "appealed").length;
+    const activeOnlyCount = state.requests.filter((r) => ACTIVE_STATUSES.has(r.status) && !isRequestOverdue(r) && r.status !== "appealed").length;
+    const funnel = $("tracker-funnel");
+    if (funnel) {
+      if (!state.requests.length) {
+        funnel.classList.add("hidden");
+      } else {
+        funnel.classList.remove("hidden");
+        $("funnel-seg-done").style.width = `${Math.round((stats.done / total) * 100)}%`;
+        $("funnel-seg-active").style.width = `${Math.round((activeOnlyCount / total) * 100)}%`;
+        $("funnel-seg-attention").style.width = `${Math.round((attentionCount / total) * 100)}%`;
+        $("funnel-legend").textContent = `${stats.done} Fulfilled / Suppressed (${Math.round((stats.done / total) * 100)}%) • ${activeOnlyCount} Active Clock • ${attentionCount} Overdue / Denied / Appealed`;
+      }
+    }
+
+    const today = todayIso();
+    const weekEnd = addDaysIso(today, 7);
+    const isDueSoonOrOverdue = (r) => {
+      if (isRequestOverdue(r)) return true;
+      if (!ACTIVE_STATUSES.has(r.status)) return false;
+      const due = r.status === "appealed" ? r.appeal_due_date : r.due_date;
+      return Boolean(due && due <= weekEnd);
+    };
+    const isDueThisWeek = (r) => {
+      if (!ACTIVE_STATUSES.has(r.status)) return false;
+      const due = r.status === "appealed" ? r.appeal_due_date : r.due_date;
+      return Boolean(due && due >= today && due <= weekEnd);
+    };
+    const isNeedsAction = (r) => isRequestOverdue(r) || r.status === "denied";
+
+    if ($("tfcount-due-overdue")) $("tfcount-due-overdue").textContent = `(${state.requests.filter(isDueSoonOrOverdue).length})`;
+    if ($("tfcount-due-week")) $("tfcount-due-week").textContent = `(${state.requests.filter(isDueThisWeek).length})`;
+    if ($("tfcount-needs-action")) $("tfcount-needs-action").textContent = `(${state.requests.filter(isNeedsAction).length})`;
+
+    const qf = state.trackerQuickFilter || "";
+    document.querySelectorAll("#tracker-quick-chips .chip").forEach((btn) => {
+      btn.classList.toggle("active", (btn.dataset.tfilter || "") === qf);
+    });
+
     const filter = $("tracker-status-filter").value;
     let rows = filter ? state.requests.filter((r) => r.status === filter) : [...state.requests];
+    if (qf === "due_overdue") rows = rows.filter(isDueSoonOrOverdue);
+    else if (qf === "due_week") rows = rows.filter(isDueThisWeek);
+    else if (qf === "needs_action") rows = rows.filter(isNeedsAction);
     const sortKey = state.trackerSort?.key || "";
     const sortDir = state.trackerSort?.dir === "desc" ? -1 : 1;
     if (sortKey) {
@@ -3977,6 +4020,12 @@
     });
 
     $("tracker-status-filter").addEventListener("change", renderTracker);
+    document.querySelectorAll("#tracker-quick-chips .chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.trackerQuickFilter = btn.dataset.tfilter || "";
+        renderTracker();
+      });
+    });
     $("tracker-group-families")?.addEventListener("change", renderTracker);
     $("dir-search-input")?.addEventListener("input", renderDirectory);
     $("dir-source-filter")?.addEventListener("change", renderDirectory);
