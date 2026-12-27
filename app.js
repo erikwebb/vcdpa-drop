@@ -2778,7 +2778,8 @@
           const toggleBtn = el("button", {
             type: "button",
             class: "btn btn-outline btn-xs",
-            text: isCollapsed ? `Expand (${grp.rows.length})` : "Collapse",
+            style: "margin-right:0.5rem;",
+            text: isCollapsed ? `▸ Expand (${grp.rows.length})` : "▾ Collapse",
             onclick: () => {
               if (state.collapsedFamilies.has(grp.key)) state.collapsedFamilies.delete(grp.key);
               else state.collapsedFamilies.add(grp.key);
@@ -2790,11 +2791,11 @@
           ).map(([st, cnt]) => `${cnt} ${st.replace(/_/g, " ")}`).join(" • ");
           tbody.appendChild(el("tr", { class: "family-group-row" }, [
             el("td", { class: "col-check" }, [gcb]),
-            el("td", { colspan: 6 }, [
+            el("td", { colspan: 7 }, [
+              toggleBtn,
               el("strong", { text: `${grp.label} (${grp.rows.length} requests)` }),
               el("span", { class: "muted-xs", style: "margin-left:0.5rem;", text: statusSummary }),
             ]),
-            el("td", {}, [toggleBtn]),
           ]));
           grp.rows.forEach((gr) => {
             renderedIds.add(gr.id);
