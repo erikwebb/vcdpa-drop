@@ -192,6 +192,7 @@
     date_of_birth: "",
     record_emails: "",
     strict_optional_fields: true,
+    auto_advance_portal: false,
     alias_mode: "plus",
     alias_domain: "",
     use_plus_alias: true,
@@ -215,6 +216,8 @@
     exportFormat: "eml",
     agFormat: "md",
     activeView: "generator",
+    identityCollapsed: false,
+    step3ChannelTab: "email",
   };
 
   const $ = (id) => document.getElementById(id);
@@ -815,6 +818,23 @@
     });
   }
 
+  function renderConfirmedProgress() {
+    const wrap = $("confirmed-progress-wrap");
+    const confirmed = state.brokers.filter((b) => getExposure(b.slug).status === "confirmed");
+    if (!confirmed.length) {
+      wrap.classList.add("hidden");
+      return;
+    }
+    const submitted = confirmed.filter((b) => {
+      const req = getLatestRequestForBroker(b.slug);
+      return req && req.status !== "draft";
+    }).length;
+    const pct = Math.round((submitted / confirmed.length) * 100);
+    $("confirmed-progress-text").textContent = `${submitted} / ${confirmed.length} submitted (${pct}%)`;
+    $("confirmed-progress-fill").style.width = `${pct}%`;
+    wrap.classList.remove("hidden");
+  }
+
   function renderFilterCounts() {
     document.querySelectorAll("#intake-chips [data-filter-count]").forEach((span) => {
       const f = span.dataset.filterCount;
@@ -823,6 +843,7 @@
         : state.brokers.filter((b) => brokerMatchesFilter(b, f)).length;
       span.textContent = `(${count})`;
     });
+    renderConfirmedProgress();
   }
 
   function buildSenderEmail(profile, broker) {
@@ -1346,6 +1367,14 @@
     const hasBrokers = state.brokers.length > 0;
     $("empty-import-hero").classList.toggle("hidden", hasBrokers);
     $("generator-workspace").classList.toggle("hidden", !hasBrokers);
+    $("hb638-banner").classList.toggle("civic-slim", hasBrokers);
+    if (hasBrokers) {
+      try {
+        if (localStorage.getItem(STORAGE_KEYS.overviewOpen) === null) {
+          $("overview-banner").open = false;
+        }
+      } catch { /* ignore */ }
+    }
   }
 
   function renderBrokerSelector() {
@@ -1438,6 +1467,10 @@
     if (String(b.disclosures?.sells_to_ai_developers || "").toLowerCase() === "yes") {
       badges.push(el("span", { class: "badge badge-amber", text: "sells to AI" }));
     }
+    const isDual = Boolean(b.privacy_email && (b.suppression_portal_url || b.opt_out_url || b.dsar_portal_url));
+    if (isDual) {
+      badges.push(el("span", { class: "badge badge-emerald", text: "Recommended: Email First" }));
+    }
 
     box.appendChild(el("div", { class: "broker-summary-top" }, [
       el("span", { class: "broker-summary-name", text: b.name }),
@@ -1480,6 +1513,12 @@
       box.appendChild(el("div", { class: "broker-meta-rows" }, contactRows));
     }
     if (badges.length) box.appendChild(el("div", { class: "mt-sm" }, badges));
+    if (isDual) {
+      box.appendChild(el("div", {
+        class: "channel-rec-note",
+        text: "Email creates a timestamped .eml paper trail for VA AG escalation with zero CAPTCHAs. Use the Web Portal if they ask for form verification.",
+      }));
+    }
 
     const trackedReq = getLatestRequestForBroker(b.slug);
     if (trackedReq) {
@@ -1822,10 +1861,37 @@
     }, 1200);
   }
 
+  function isIdentityReady() {
+    const p = state.profile;
+    return Boolean(
+      (p.full_name || "").trim() &&
+      (p.email || "").trim() &&
+      (p.city || "").trim() &&
+      (p.state || "VA").trim().toUpperCase() === "VA"
+    );
+  }
+
+  function syncIdentityCollapseUi() {
+    const ready = isIdentityReady();
+    const collapsed = ready && state.identityCollapsed;
+    $("identity-form-body").classList.toggle("hidden", collapsed);
+    $("identity-summary-pill").classList.toggle("hidden", !collapsed);
+    $("identity-collapse-btn").classList.toggle("hidden", !ready || collapsed);
+    if (collapsed) {
+      const p = state.profile;
+      const aliasLabels = { plus: "+alias", domain: "Domain", override: "Masked", primary: "Primary" };
+      const aliasText = aliasLabels[p.alias_mode || "plus"] || "+alias";
+      const strictText = p.strict_optional_fields !== false ? "Strict ON" : "Strict OFF";
+      $("identity-summary-name").textContent = p.full_name.trim();
+      $("identity-summary-meta").textContent = `${p.city.trim()}, ${(p.state || "VA").trim().toUpperCase()} • ${aliasText} • ${strictText}`;
+    }
+  }
+
   function updateLivePreview() {
     const isVa = (state.profile.state || "VA").trim().toUpperCase() === "VA";
     $("va-state-warning").classList.toggle("hidden", isVa);
     $("request-type-field").classList.toggle("hidden", state.noticeMode === "followup" || state.noticeMode === "appeal");
+    syncIdentityCollapseUi();
 
     const bundle = getCurrentPreviewBundle();
     renderAliasRecommendation(bundle ? bundle.broker : null);
@@ -1835,6 +1901,7 @@
       $("sender-preview-text").textContent = buildSenderEmail(state.profile, null) || "—";
       $("deadline-badge").textContent = "IMPORT BROKERS TO START";
       $("deadline-badge").className = "mono-badge";
+      $("step3-channel-tabs").classList.add("hidden");
       $("preview-meta").innerHTML = "";
       $("preview-meta").classList.add("hidden");
       $("preview-body-toolbar").classList.add("hidden");
@@ -1860,10 +1927,9 @@
       return;
     }
 
-    $("preview-meta").classList.remove("hidden");
-    $("preview-body-toolbar").classList.remove("hidden");
     $("preview-empty-state").classList.add("hidden");
     $("live-preview-output").classList.remove("hidden");
+    $("preview-body-toolbar").classList.remove("hidden");
     $("copy-btn").disabled = false;
     $("download-btn").disabled = false;
     $("save-tracker-btn").disabled = false;
@@ -1912,7 +1978,23 @@
     if (bodyToolbarLabel) bodyToolbarLabel.textContent = bodyLabel;
 
     const portalUrl = bundle.broker.suppression_portal_url || bundle.broker.opt_out_url || bundle.broker.dsar_portal_url;
-    renderPortalWorkflow(bundle, portalUrl);
+    const hasEmail = Boolean(bundle.broker.privacy_email);
+    const hasPortal = Boolean(portalUrl);
+    const isDualChannel = hasEmail && hasPortal && state.noticeMode !== "ag_packet";
+
+    const channelTabs = $("step3-channel-tabs");
+    channelTabs.classList.toggle("hidden", !isDualChannel);
+    if (isDualChannel) {
+      channelTabs.querySelectorAll(".seg-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.channelTab === state.step3ChannelTab);
+      });
+    }
+
+    const showPortalPanel = hasPortal && state.noticeMode !== "ag_packet" && (!hasEmail || state.step3ChannelTab === "portal");
+    const showPreviewMeta = state.noticeMode === "ag_packet" || !hasPortal || (hasEmail && state.step3ChannelTab === "email");
+    $("preview-meta").classList.toggle("hidden", !showPreviewMeta);
+
+    renderPortalWorkflow(bundle, showPortalPanel ? portalUrl : "");
     renderBrokerNotes(bundle.broker, portalUrl);
 
     const isManualOnly = !bundle.broker.privacy_email && !portalUrl;
@@ -2196,6 +2278,11 @@
     updateLivePreview();
     renderTracker();
     showToast(`Logged portal submission for ${broker.name} — 45-day clock started (due ${req.due_date}).`);
+    if (state.profile.auto_advance_portal) {
+      $("portal-next-btn").dataset.silent = "1";
+      $("portal-next-btn").click();
+      delete $("portal-next-btn").dataset.silent;
+    }
   }
 
   function applySingleTransition(req, newStatus, note = "") {
@@ -2614,6 +2701,7 @@
     $("profile-dob").value = state.profile.date_of_birth || "";
     $("profile-record-emails").value = state.profile.record_emails || "";
     $("strict-optional-fields").checked = state.profile.strict_optional_fields !== false;
+    $("portal-auto-advance").checked = Boolean(state.profile.auto_advance_portal);
     $("alias-domain").value = state.profile.alias_domain || "";
     $("alias-override").value = state.profile.sender_email_override || "";
     $("override-plus-alias").checked = Boolean(state.profile.override_plus_alias);
@@ -2636,6 +2724,23 @@
   function wireEvents() {
     document.querySelectorAll(".mode-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    $("identity-collapse-btn").addEventListener("click", () => {
+      if (!isIdentityReady()) return;
+      state.identityCollapsed = true;
+      syncIdentityCollapseUi();
+    });
+    $("identity-edit-btn").addEventListener("click", () => {
+      state.identityCollapsed = false;
+      syncIdentityCollapseUi();
+      $("profile-name").focus();
+    });
+    document.querySelectorAll("#step3-channel-tabs .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.step3ChannelTab = btn.dataset.channelTab || "email";
+        updateLivePreview();
+      });
     });
 
     document.querySelectorAll("#intake-chips .chip").forEach((chip) => {
@@ -2843,6 +2948,7 @@
     bindProfileInput("profile-dob", "date_of_birth");
     bindProfileInput("profile-record-emails", "record_emails");
     bindProfileInput("strict-optional-fields", "strict_optional_fields", true);
+    bindProfileInput("portal-auto-advance", "auto_advance_portal", true);
     bindProfileInput("alias-domain", "alias_domain");
     bindProfileInput("alias-override", "sender_email_override");
     bindProfileInput("override-plus-alias", "override_plus_alias", true);
@@ -2894,6 +3000,7 @@
     }
 
     function selectNextPortalBroker() {
+      const silent = $("portal-next-btn").dataset.silent === "1";
       const currentSlug = state.selectedBrokerSlug;
       const candidates = state.brokers
         .filter((b) => Boolean(b.suppression_portal_url || b.opt_out_url || b.dsar_portal_url))
@@ -2906,7 +3013,7 @@
           return a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
         });
       if (!candidates.length) {
-        showToast("No more untracked portal brokers left!", false);
+        if (!silent) showToast("No more untracked portal brokers left!", false);
         return;
       }
       const next = candidates[0];
@@ -2920,7 +3027,7 @@
       }
       renderBrokerSelector();
       updateLivePreview();
-      showToast(`Next portal: ${next.name}`);
+      if (!silent) showToast(`Next portal: ${next.name}`);
     }
 
     $("portal-popup-btn").addEventListener("click", openPortalSideBySide);
@@ -3416,6 +3523,10 @@
   }
 
   function startTour(index = 0) {
+    if (state.identityCollapsed) {
+      state.identityCollapsed = false;
+      syncIdentityCollapseUi();
+    }
     tourState.steps = state.brokers.length ? WORKSPACE_TOUR_STEPS : ONBOARD_TOUR_STEPS;
     tourState.active = true;
     tourState.index = Math.min(index, tourState.steps.length - 1);
@@ -3726,6 +3837,9 @@
     state.activeFilter = "confirmed";
   }
   syncFilterChipsUi();
+  if (isIdentityReady()) {
+    state.identityCollapsed = true;
+  }
 
   renderBrokerSelector();
   updateTrackerBadge();

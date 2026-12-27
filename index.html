@@ -335,6 +335,16 @@
             <h2>Select Data Broker / Registry</h2>
           </div>
 
+          <div id="confirmed-progress-wrap" class="confirmed-progress hidden" aria-live="polite">
+            <div class="confirmed-progress-head">
+              <span>Confirmed Queue Progress</span>
+              <strong id="confirmed-progress-text">0 / 0 submitted (0%)</strong>
+            </div>
+            <div class="confirmed-progress-track">
+              <div id="confirmed-progress-fill" class="confirmed-progress-fill"></div>
+            </div>
+          </div>
+
           <div class="chip-row" id="intake-chips" role="group" aria-label="Filter brokers">
             <button class="chip active" data-filter="all" type="button">All <span id="broker-total-count" class="chip-count" data-filter-count="all">(0)</span></button>
             <button class="chip" data-filter="not_started" type="button">Not Started <span class="chip-count" data-filter-count="not_started">(0)</span></button>
@@ -484,12 +494,24 @@
         </div>
 
         <!-- Step 2: Request & Identity Details -->
-        <div class="card">
-          <div class="card-step-head">
-            <span class="step-badge">2</span>
-            <h2>Request &amp; Identity Details</h2>
+        <div class="card" id="step2-card">
+          <div class="step2-head">
+            <div class="card-step-head">
+              <span class="step-badge">2</span>
+              <h2>Request &amp; Identity Details</h2>
+            </div>
+            <button id="identity-collapse-btn" class="link-btn hidden" type="button">Collapse</button>
           </div>
 
+          <div id="identity-summary-pill" class="identity-summary-pill hidden">
+            <div class="identity-summary-info">
+              <strong id="identity-summary-name">—</strong>
+              <span id="identity-summary-meta" class="muted-xs">—</span>
+            </div>
+            <button id="identity-edit-btn" class="btn btn-outline btn-xs" type="button">Edit</button>
+          </div>
+
+          <div id="identity-form-body">
           <div class="field">
             <label for="profile-name">Full Name <span class="req-tag">Required</span></label>
             <input type="text" id="profile-name" placeholder="Legal full name" autocomplete="name" required />
@@ -705,6 +727,7 @@
               </div>
             </div>
           </details>
+          </div>
         </div>
 
         <!-- Export & Dispatch Card -->
@@ -803,6 +826,11 @@
             <div id="deadline-badge" class="mono-badge">IMPORT BROKERS TO START</div>
           </div>
 
+          <div id="step3-channel-tabs" class="segmented segmented-2 step3-channel-tabs hidden" role="group" aria-label="Submission channel view">
+            <button class="seg-btn active" data-channel-tab="email" type="button">Email Request</button>
+            <button class="seg-btn" data-channel-tab="portal" type="button">Web Portal Helper</button>
+          </div>
+
           <div id="preview-meta" class="preview-meta hidden"></div>
 
           <div id="portal-workflow-panel" class="portal-workflow hidden" role="region" aria-label="Web portal quick-copy and submission logging">
@@ -819,6 +847,10 @@
               <div class="portal-toolbar-btns">
                 <button id="portal-popup-btn" class="btn btn-outline btn-xs" type="button" title="Open portal in a positioned side-by-side popup window (shortcut: O)">Open Side-by-Side ↗</button>
                 <button id="portal-next-btn" class="btn btn-secondary btn-xs" type="button" title="Jump to next untracked portal broker (shortcut: N)">Next Portal →</button>
+                <label class="check-label portal-auto-advance" title="Automatically move to the next untracked Confirmed broker after Save & Mark Sent">
+                  <input type="checkbox" id="portal-auto-advance" />
+                  <span>Auto-advance</span>
+                </label>
               </div>
               <span class="portal-shortcut-hint">Keys: <code>1–9</code> copy · <code>O</code> open · <code>R</code> ref · <code>N</code> next</span>
             </div>

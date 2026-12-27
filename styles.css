@@ -457,6 +457,131 @@ code {
   color: #fff;
 }
 
+/* Slim Civic Strip once brokers are loaded */
+.civic-banner.civic-slim {
+  padding: 0.55rem 0.9rem;
+  margin-bottom: 0.75rem;
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.civic-banner.civic-slim .civic-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.civic-banner.civic-slim .civic-sub {
+  display: none;
+}
+
+.civic-banner.civic-slim .civic-headline {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+/* Confirmed Queue Progress */
+.confirmed-progress {
+  margin-bottom: 0.72rem;
+  padding: 0.52rem 0.68rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.confirmed-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.73rem;
+  color: var(--muted);
+}
+
+.confirmed-progress-head strong {
+  color: var(--emerald-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.confirmed-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.confirmed-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--blue-600), var(--emerald-600));
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+/* Step 2 Summary Pill */
+.step2-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.step2-head .card-step-head { margin-bottom: 0.85rem; }
+
+.identity-summary-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.58rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--emerald-200);
+  background: var(--emerald-50);
+}
+
+.identity-summary-info {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.identity-summary-info strong {
+  font-size: 0.84rem;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Step 3 Channel Sub-Tabs & Channel Tip */
+.segmented-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.step3-channel-tabs {
+  margin-bottom: 0.75rem;
+}
+
+.channel-rec-note {
+  margin-top: 0.45rem;
+  padding: 0.42rem 0.6rem;
+  border-radius: 8px;
+  background: var(--emerald-50);
+  border: 1px solid var(--emerald-200);
+  color: var(--emerald-700);
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+.portal-auto-advance {
+  font-size: 0.74rem;
+  color: var(--text);
+  margin-left: 0.15rem;
+}
+
 .expect-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

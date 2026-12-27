@@ -587,12 +587,23 @@ test.describe("vcdpa-drop E2E", () => {
     await page.fill("#profile-email", "pat@example.com");
     await page.fill("#profile-city", "Richmond");
 
-    // 1. Email + portal broker: clickable hyperlinks, per-field preview copy buttons, & standard CTA layout
+    // 1. Email + portal broker: slim civic banner, auto-collapsed overview, Recommended: Email First, & channel sub-tabs
+    await expect(page.locator("#hb638-banner")).toHaveClass(/civic-slim/);
+    await expect(page.locator("#overview-banner")).not.toHaveAttribute("open", "");
     await page.selectOption("#broker-select", "acme-people-example");
+    await expect(page.locator("#selected-broker-card")).toContainText("Recommended: Email First");
+    await expect(page.locator("#step3-channel-tabs")).toBeVisible();
+    await expect(page.locator("#preview-meta")).toBeVisible();
+    await expect(page.locator("#portal-workflow-panel")).toBeHidden();
     await expect(page.locator('#preview-meta .meta-copy-btn[data-meta-copy="to"]')).toBeVisible();
     await expect(page.locator('#preview-meta .meta-copy-btn[data-meta-copy="from"]')).toBeVisible();
     await expect(page.locator('#preview-meta .meta-copy-btn[data-meta-copy="subject"]')).toBeVisible();
     await expect(page.locator("#copy-preview-body-btn")).toBeVisible();
+    // Switch to Web Portal Helper tab on dual-channel broker
+    await page.click('#step3-channel-tabs [data-channel-tab="portal"]');
+    await expect(page.locator("#portal-workflow-panel")).toBeVisible();
+    await expect(page.locator("#preview-meta")).toBeHidden();
+    await page.click('#step3-channel-tabs [data-channel-tab="email"]');
     await expect(page.locator('#selected-broker-card a.broker-link[href="https://acme-people.example"]')).toBeVisible();
     await expect(page.locator('#selected-broker-card a.broker-link[href="mailto:privacy%40acme-people.example"]')).toBeVisible();
     await expect(page.locator('#selected-broker-card a.broker-link[href="https://acme-people.example/suppression-center"]')).toBeVisible();
@@ -625,9 +636,11 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator('#portal-quick-copy-chips .copy-chip[data-copy-label="Phone"]')).toHaveCount(0);
     await expect(page.locator("#portal-strict-note")).toContainText("Strict mode hid 1 unconfirmed field");
 
-    // Marking confirmed + phone reveals Phone chip, updates filter count, and hides strict note
+    // Marking confirmed + phone reveals Phone chip, updates filter count & progress bar, and hides strict note
     await page.click('#triage-status-group button[data-triage="confirmed"]');
     await expect(page.locator('#intake-chips [data-filter-count="confirmed"]')).toHaveText("(1)");
+    await expect(page.locator("#confirmed-progress-wrap")).toBeVisible();
+    await expect(page.locator("#confirmed-progress-text")).toHaveText("0 / 1 submitted (0%)");
     await page.click('#exposed-field-tags button[data-field="phone"]');
     await expect(page.locator('#portal-quick-copy-chips .copy-chip[data-copy-label="Phone"]')).toContainText("804-555-0100");
     await expect(page.locator("#portal-strict-note")).toBeHidden();
@@ -648,6 +661,7 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#portal-inline-ref")).toHaveValue("");
     await expect(page.locator("#portal-submission-ref")).toHaveValue("");
     await expect(page.locator("#tracker-count-badge")).toHaveText("1");
+    await expect(page.locator("#confirmed-progress-text")).toHaveText("1 / 1 submitted (100%)");
     // Request Generator immediately reflects the tracked submission in dropdown, card, and filter counts
     await expect(page.locator('#intake-chips [data-filter-count="not_started"]')).toHaveText("(5)");
     await expect(page.locator('#intake-chips [data-filter-count="tracked"]')).toHaveText("(1)");
@@ -666,6 +680,7 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#portal-next-btn")).toBeVisible();
     await page.click("#portal-next-btn");
     await expect(page.locator("#broker-select")).toHaveValue("acme-people-example");
+    await page.click('#step3-channel-tabs [data-channel-tab="portal"]');
     await expect(page.locator('#portal-quick-copy-chips .copy-chip-key').first()).toHaveText("1");
     await page.locator("#portal-workflow-panel").click({ position: { x: 10, y: 10 } });
     await page.keyboard.press("n");
@@ -701,12 +716,19 @@ test.describe("vcdpa-drop E2E", () => {
     expect(notStartedLabels[3]).toContain("Manual Records Co");
     expect(notStartedLabels[4]).toContain("Sample Analytics Inc");
 
-    // Marking an untracked broker as Confirmed preselects the Confirmed filter on reload
+    // Marking an untracked broker as Confirmed preselects Confirmed, AND valid identity starts Step 2 collapsed
     await page.selectOption("#broker-select", "example-data-example");
     await page.click('#triage-status-group button[data-triage="confirmed"]');
     await page.reload();
     await expect(page.locator('#intake-chips .chip[data-filter="confirmed"]')).toHaveClass(/active/);
     await expect(page.locator("#broker-select")).toHaveValue("example-data-example");
+    await expect(page.locator("#identity-summary-pill")).toBeVisible();
+    await expect(page.locator("#identity-summary-pill")).toContainText("Pat Tester");
+    await expect(page.locator("#identity-form-body")).toBeHidden();
+    await page.click("#identity-edit-btn");
+    await expect(page.locator("#identity-form-body")).toBeVisible();
+    await page.click("#identity-collapse-btn");
+    await expect(page.locator("#identity-summary-pill")).toBeVisible();
   });
 
   test("small viewport shows top banners and desktop-only notice without launching tour", async ({ page }) => {
@@ -836,12 +858,13 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#broker-select")).toHaveValue("sample-analytics-example");
     await page.fill("#broker-search-input", "");
 
-    // 3. Overview collapse + HB 638 dismiss persist across reload
-    await page.locator("#overview-banner summary").click();
+    // 3. Overview auto-collapses when brokers load; explicit toggle + HB 638 dismiss persist across reload
     await expect(page.locator("#overview-banner")).not.toHaveAttribute("open", "");
+    await page.locator("#overview-banner summary").click();
+    await expect(page.locator("#overview-banner")).toHaveAttribute("open", "");
     await page.click("#dismiss-hb638-banner-btn");
     await page.reload();
-    await expect(page.locator("#overview-banner")).not.toHaveAttribute("open", "");
+    await expect(page.locator("#overview-banner")).toHaveAttribute("open", "");
     await expect(page.locator("#hb638-banner")).toBeHidden();
 
     // 4. Save 1 request, export JSON backup, full reset, then restore backup
@@ -887,10 +910,12 @@ test.describe("vcdpa-drop E2E", () => {
     await page.click("#copy-preview-body-btn");
     await expect(page.locator("#toast")).toContainText("Message body copied to clipboard.");
 
-    // 2. Save 2 requests (one draft, one sent)
+    // 2. Save 2 requests (one draft, one sent with auto-advance enabled)
     await page.click("#save-tracker-btn");
     await page.selectOption("#broker-select", "demo-bg-example");
+    await page.check("#portal-auto-advance");
     await page.click("#portal-mark-sent-btn");
+    await expect(page.locator("#broker-select")).toHaveValue("acme-lookup-example");
 
     // 3. Filter tracker by status
     await page.click('.mode-tab[data-view="tracker"]');
