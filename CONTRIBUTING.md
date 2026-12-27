@@ -13,6 +13,11 @@ Thank you for helping make Virginia privacy rights practical and private!
 - **100% client-side, zero runtime dependencies:** Everything lives in `index.html`, `styles.css`, and `app.js` at the repository root — no backend, no build step, no external CDNs.
 - **Strict CSP:** Keep `default-src 'none'`, `connect-src 'none'`, and `script-src 'self'` intact (no inline `<script>` tags or `on*=` attributes).
 
+## Commit & PR Guidelines
+
+- **Conventional Commits:** Use [Conventional Commits](https://www.conventionalcommits.org/) for all commit messages and pull request titles (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, with optional scopes such as `feat(tracker):`, `fix(extension):`, or `docs(extension):`).
+- **Thematic PRs:** Keep each pull request focused on a single theme or feature so changes are easy to review and revert. Direct pushes to `main` are disabled; PRs require passing `unit` and `e2e` checks.
+
 ## Running Tests
 
 Requires Node 18+ (zero `npm` packages needed):
