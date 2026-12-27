@@ -2,6 +2,8 @@
 
 Optional Chrome / Brave / Edge Manifest V3 companion extension for [`vcdpa-drop`](../README.md). Runs **100% locally** with zero servers, zero logins, and automatic bidirectional sync with your browser’s `vcdpa-drop` workspace.
 
+**[Install from the Chrome Web Store →](https://chromewebstore.google.com/detail/vcdpa-drop-companion/fbcoehpanfdfhalkpiopkobnmnpkibgp)**
+
 ## Screenshots
 
 | Portal Autofill & Quick-Copy | Automatic Local Sync | 45-Day Status Tracking |
