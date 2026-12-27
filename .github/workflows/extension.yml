@@ -106,4 +106,5 @@ jobs:
           fi
           gh release create "$TAG" dist/vcdpa-drop-companion-v*.zip \
             --title "vcdpa-drop Companion v${VERSION} (${SHORT_SHA})" \
-            --notes "Automated MV3 companion extension build from commit \`${SHORT_SHA}\` (dev & Chrome Web Store ZIPs attached)."
+            --generate-notes \
+            --notes "See [extension/CHANGELOG.md](https://github.com/erikwebb/vcdpa-drop/blob/main/extension/CHANGELOG.md) for full release notes (dev & Chrome Web Store ZIPs attached)."
