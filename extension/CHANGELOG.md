@@ -2,6 +2,9 @@
 
 All notable changes to the Manifest V3 companion extension (`extension/`) are documented in this file.
 
+## v0.1.8
+- Enabled automated Chrome Web Store publishing on `main` extension releases (`publish-chrome-web-store`).
+
 ## v0.1.7
 - Added an **Open vcdpa-drop Web App ↗** CTA button to the empty state (`#empty-state`) that focuses an existing `vcdpa-drop` tab or opens `https://www.erikwebb.net/vcdpa-drop/`.
 - Added E2E test coverage for `#open-webapp-btn`.
