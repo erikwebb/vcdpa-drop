@@ -78,6 +78,8 @@ test.describe("vcdpa-drop Companion MV3 Extension E2E", () => {
       await appPage.click("#reset-select-all-btn");
       await appPage.click("#reset-confirm-btn");
       await expect(panelPage.locator("#empty-state")).toBeVisible();
+      await expect(panelPage.locator("#open-webapp-btn")).toBeVisible();
+      await expect(panelPage.locator("#open-webapp-btn")).toHaveAttribute("href", "https://www.erikwebb.net/vcdpa-drop/");
     } finally {
       await context.close();
       fs.rmSync(userDataDir, { recursive: true, force: true });
