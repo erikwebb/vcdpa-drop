@@ -605,7 +605,11 @@
         for (const st of allowed) {
           const opt = document.createElement("option");
           opt.value = st;
-          opt.textContent = st.replace(/_/g, " ");
+          opt.textContent = st === "fulfilled"
+            ? "fulfilled (data deleted)"
+            : st === "suppressed"
+              ? "suppressed (hidden / opted out)"
+              : st.replace(/_/g, " ");
           transSel.appendChild(opt);
         }
         transRow.classList.remove("hidden");
