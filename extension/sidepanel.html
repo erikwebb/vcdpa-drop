@@ -28,6 +28,17 @@
     </section>
 
     <section id="broker-view" class="stack hidden">
+      <div id="attention-banner" class="attention-banner hidden" role="region" aria-label="Requests needing attention">
+        <div class="attention-info">
+          <strong id="attention-title">Needs attention</strong>
+          <span id="attention-detail" class="muted-xs"></span>
+        </div>
+        <div class="attention-actions">
+          <button id="attention-review-btn" class="btn btn-outline btn-xs" type="button">Review</button>
+          <a id="attention-tracker-link" href="https://www.erikwebb.net/vcdpa-drop/#tracker" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs">Tracker ↗</a>
+        </div>
+      </div>
+
       <div class="card stack-sm">
         <div class="row-between">
           <strong id="broker-name">—</strong>
@@ -35,6 +46,7 @@
         </div>
         <div id="ext-filter-chips" class="filter-chips" role="group" aria-label="Filter brokers">
           <button class="fchip active" data-filter="confirmed" type="button">Confirmed <span id="fcount-confirmed">(0)</span></button>
+          <button class="fchip hidden" data-filter="attention" type="button">Needs Attention <span id="fcount-attention">(0)</span></button>
           <button class="fchip" data-filter="not_started" type="button">Not Started <span id="fcount-not-started">(0)</span></button>
           <button class="fchip" data-filter="all" type="button">All <span id="fcount-all">(0)</span></button>
         </div>

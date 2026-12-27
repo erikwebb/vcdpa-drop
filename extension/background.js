@@ -6,6 +6,91 @@ const SITE_PATTERNS = [
   "http://localhost/*",
 ];
 
+const DAILY_ALARM_NAME = "vcdpa_daily_deadline_check";
+const DUE_SOON_DAYS = 3;
+const RECHECK_DAYS = 90;
+const MS_PER_DAY = 86400000;
+
+function parseDateMidnightUtc(value) {
+  if (!value) return null;
+  const isoDate = String(value).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  const ms = Date.parse(`${isoDate}T00:00:00Z`);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function getResolvedDateMs(req) {
+  const events = Array.isArray(req?.events) ? req.events : [];
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const ev = events[i];
+    if (ev?.to_status === "fulfilled" || ev?.to_status === "suppressed") {
+      const ms = parseDateMidnightUtc(ev.timestamp);
+      if (ms !== null) return ms;
+    }
+  }
+  return parseDateMidnightUtc(req?.resolved_at || req?.sent_at);
+}
+
+function classifyRequestAttention(req, todayMs) {
+  if (!req || !req.status) return null;
+  if (["sent", "awaiting_verification", "extended_45d", "appealed"].includes(req.status)) {
+    const targetRaw = req.status === "appealed" ? (req.appeal_due_date || req.due_date) : req.due_date;
+    const targetMs = parseDateMidnightUtc(targetRaw);
+    if (targetMs !== null && targetMs - todayMs <= DUE_SOON_DAYS * MS_PER_DAY) {
+      return "due";
+    }
+    return null;
+  }
+  if (req.status === "fulfilled" || req.status === "suppressed") {
+    const resolvedMs = getResolvedDateMs(req);
+    if (resolvedMs !== null && todayMs - resolvedMs >= RECHECK_DAYS * MS_PER_DAY) {
+      return "recheck";
+    }
+  }
+  return null;
+}
+
+async function updateActionBadge() {
+  if (!chrome.action?.setBadgeText) return;
+  try {
+    const { vcdpa_drop_requests_v1: requests = [] } = await chrome.storage.local.get("vcdpa_drop_requests_v1");
+    const todayMs = parseDateMidnightUtc(new Date().toISOString());
+    let dueCount = 0;
+    let recheckCount = 0;
+    for (const req of Array.isArray(requests) ? requests : []) {
+      const reason = classifyRequestAttention(req, todayMs);
+      if (reason === "due") dueCount += 1;
+      else if (reason === "recheck") recheckCount += 1;
+    }
+    const total = dueCount + recheckCount;
+    await chrome.action.setBadgeText({ text: total > 0 ? String(total > 99 ? "99+" : total) : "" });
+    if (total > 0) {
+      await chrome.action.setBadgeBackgroundColor({ color: dueCount > 0 ? "#dc2626" : "#d97706" });
+      const parts = [];
+      if (dueCount > 0) parts.push(`${dueCount} due/overdue`);
+      if (recheckCount > 0) parts.push(`${recheckCount} 90-day re-check`);
+      await chrome.action.setTitle({
+        title: `Virginia VCDPA Deletion & Opt-Out Companion (${parts.join(", ")})`,
+      });
+    } else {
+      await chrome.action.setTitle({
+        title: "Open Virginia VCDPA Deletion & Opt-Out Companion",
+      });
+    }
+  } catch {
+    // Ignore transient service worker storage/action errors
+  }
+}
+
+function ensureDailyAlarm() {
+  if (!chrome.alarms?.get) return;
+  chrome.alarms.get(DAILY_ALARM_NAME, (existing) => {
+    if (!existing) {
+      chrome.alarms.create(DAILY_ALARM_NAME, { delayInMinutes: 1, periodInMinutes: 1440 });
+    }
+  });
+}
+
 function configureSidePanel() {
   if (chrome.sidePanel?.setOptions) {
     chrome.sidePanel.setOptions({ path: "sidepanel.html", enabled: true }).catch(() => {});
@@ -13,10 +98,24 @@ function configureSidePanel() {
   if (chrome.sidePanel?.setPanelBehavior) {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
   }
+  ensureDailyAlarm();
+  updateActionBadge();
 }
 
 chrome.runtime.onInstalled.addListener(configureSidePanel);
 chrome.runtime.onStartup.addListener(configureSidePanel);
+if (chrome.alarms?.onAlarm) {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm?.name === DAILY_ALARM_NAME) {
+      updateActionBadge();
+    }
+  });
+}
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === "local" && changes.vcdpa_drop_requests_v1) {
+    updateActionBadge();
+  }
+});
 configureSidePanel();
 
 async function notifyOpenSiteTabs() {

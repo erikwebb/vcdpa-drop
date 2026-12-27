@@ -5,6 +5,7 @@ All notable changes to the Manifest V3 companion extension (`extension/`) are do
 ## v0.1.9
 - Standardized the extension display name to **Virginia VCDPA Deletion & Opt-Out Companion** across the side panel, manifest action title, and documentation.
 - Added extension presence signaling (`data-vcdpa-drop-extension="1"`) in `content-bridge.js` so the web app hides its Chrome extension recommendation banner when installed.
+- Added `alarms` permission, daily `chrome.alarms` deadline & 90-day re-check monitoring, live toolbar icon badge counts, and a **Needs Attention** filter chip in the side panel.
 
 ## v0.1.8
 - Enabled automated Chrome Web Store publishing on `main` extension releases (`publish-chrome-web-store`).

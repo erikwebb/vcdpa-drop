@@ -73,6 +73,39 @@ test.describe("Virginia VCDPA Deletion & Opt-Out Companion MV3 Extension E2E", (
       await expect(panelPage.locator("#req-status-pill")).toHaveText("fulfilled");
       await expect(appPage.locator("#selected-broker-card .broker-tracker-status")).toContainText("fulfilled");
 
+      // 4b. Overdue / 90-day re-check requests surface Needs Attention chip & toolbar badge
+      await appPage.evaluate(() => {
+        const oldDate = new Date(Date.now() - 95 * 86400000).toISOString().slice(0, 10);
+        const pastDue = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+        const reqs = JSON.parse(localStorage.getItem("vcdpa_drop_requests_v1") || "[]");
+        if (reqs[0]) {
+          reqs[0].events = [{ timestamp: `${oldDate}T12:00:00Z`, event_type: "status_change", from_status: "sent", to_status: "fulfilled", note: "Old resolution" }];
+        }
+        const brokers = JSON.parse(localStorage.getItem("vcdpa_drop_brokers_v1") || "[]");
+        const secondBroker = brokers.find((b) => b.slug !== "demo-bg-example");
+        reqs.push({
+          id: 99,
+          broker_slug: secondBroker.slug,
+          broker_name: secondBroker.name,
+          status: "sent",
+          due_date: pastDue,
+          sent_at: `${oldDate}T12:00:00Z`,
+          events: [],
+        });
+        localStorage.setItem("vcdpa_drop_requests_v1", JSON.stringify(reqs));
+        window.dispatchEvent(new Event("storage"));
+      });
+      await expect(panelPage.locator("#attention-banner")).toBeVisible();
+      await expect(panelPage.locator("#attention-title")).toHaveText("2 brokers need attention");
+      await expect(panelPage.locator("#attention-detail")).toContainText("1 due/overdue");
+      await expect(panelPage.locator("#attention-detail")).toContainText("1 90-day re-check");
+      await expect(panelPage.locator('#ext-filter-chips .fchip[data-filter="attention"]')).toBeVisible();
+      await expect(panelPage.locator("#fcount-attention")).toHaveText("(2)");
+      await panelPage.click("#attention-review-btn");
+      await expect(panelPage.locator("#broker-select option")).toHaveCount(2);
+      const badgeText = await sw.evaluate(() => chrome.action.getBadgeText({}));
+      expect(badgeText).toBe("2");
+
       // 5. Reset App in vcdpa-drop clears extension storage automatically
       await appPage.click("#topbar-reset-app-btn");
       await appPage.click("#reset-select-all-btn");

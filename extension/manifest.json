@@ -9,7 +9,8 @@
     "tabs",
     "activeTab",
     "sidePanel",
-    "scripting"
+    "scripting",
+    "alarms"
   ],
   "host_permissions": [
     "https://www.erikwebb.net/vcdpa-drop/*",
