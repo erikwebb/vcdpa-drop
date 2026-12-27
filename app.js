@@ -6,6 +6,7 @@
     requests: "vcdpa_drop_requests_v1",
     profile: "vcdpa_drop_profile_v1",
     exposures: "vcdpa_drop_exposures_v1",
+    imports: "vcdpa_drop_imports_v1",
     tourSeen: "vcdpa_drop_tour_seen_v1",
     overviewOpen: "vcdpa_drop_overview_open_v1",
     hb638Dismissed: "vcdpa_drop_hb638_dismissed_v1",
@@ -285,6 +286,9 @@
       ? storedExposures
       : {};
 
+    const storedImports = safeJsonParse(localStorage.getItem(STORAGE_KEYS.imports), []);
+    state.importHistory = Array.isArray(storedImports) ? storedImports : [];
+
     const storedProfile = safeJsonParse(localStorage.getItem(STORAGE_KEYS.profile), null);
     if (storedProfile && typeof storedProfile === "object") {
       state.profile = { ...DEFAULT_PROFILE, ...storedProfile };
@@ -345,6 +349,26 @@
     } catch {
       /* ignore quota errors */
     }
+  }
+
+  function persistImports() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.imports, JSON.stringify(state.importHistory || []));
+    } catch {
+      /* ignore quota errors */
+    }
+  }
+
+  async function sha256Hex(text) {
+    try {
+      if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text || "")));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+    } catch {
+      /* ignore */
+    }
+    return "";
   }
 
   const EXPOSED_FIELD_ALIASES = {
@@ -1576,6 +1600,10 @@
     const hasBrokers = state.brokers.length > 0;
     $("empty-import-hero").classList.toggle("hidden", hasBrokers);
     $("generator-workspace").classList.toggle("hidden", !hasBrokers);
+    const loadedCard = $("imports-loaded-card");
+    if (loadedCard) loadedCard.classList.toggle("hidden", !hasBrokers);
+    const genEmpty = $("generator-empty-note");
+    if (genEmpty) genEmpty.classList.toggle("hidden", hasBrokers);
     $("hb638-banner").classList.toggle("civic-slim", hasBrokers);
     if (hasBrokers) {
       try {
@@ -1593,6 +1621,8 @@
 
     const countBadge = $("directory-count-badge");
     if (countBadge) countBadge.textContent = String(state.brokers.length);
+    const importsBadge = $("imports-count-badge");
+    if (importsBadge) importsBadge.textContent = String((state.importHistory || []).length);
     const sel = $("broker-select");
     sel.innerHTML = "";
     if (!list.length) {
@@ -1650,9 +1680,9 @@
     }));
     state.selectedBrokerSlug = "";
     persistBrokers();
-    $("import-details").open = false;
     renderBrokerSelector();
     updateLivePreview();
+    if (state.activeView === "imports") switchView("generator");
     showToast("Loaded 6 synthetic demo brokers.");
   }
 
@@ -2349,9 +2379,8 @@
         type: "button",
         text: "Import Registry to Enrich",
         onclick: () => {
-          const det = $("import-details");
-          det.open = true;
-          det.scrollIntoView({ behavior: "smooth", block: "center" });
+          switchView("imports");
+          $("import-details").scrollIntoView({ behavior: "smooth", block: "center" });
         },
       }));
 
@@ -3312,6 +3341,49 @@
     }
   }
 
+  function renderImports() {
+    const badge = $("imports-count-badge");
+    if (badge) badge.textContent = String((state.importHistory || []).length);
+    const tbody = $("imports-tbody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    const list = state.importHistory || [];
+    if (!list.length) {
+      tbody.appendChild(el("tr", {}, [
+        el("td", { colspan: 5, class: "muted-xs", text: "No imports recorded yet. Import a registry CSV/JSON or exposure scan to track file hashes and diffs." }),
+      ]));
+      return;
+    }
+    for (const item of list) {
+      const when = item.imported_at ? item.imported_at.replace("T", " ").slice(0, 19) + "Z" : "—";
+      const shortHash = item.sha256 ? item.sha256.slice(0, 12) : "—";
+      const changeParts = [`+${item.inserted} new`, `${item.updated} merged`];
+      if (item.exposures) changeParts.push(`${item.exposures} triage`);
+      if (item.scan_diff) {
+        changeParts.push(`scan: ${item.scan_diff.new} new / ${item.scan_diff.still} still / ${item.scan_diff.cleared} cleared`);
+      }
+      const hashBtn = item.sha256
+        ? el("button", {
+            type: "button",
+            class: "btn btn-outline btn-xs",
+            title: `Click to copy full SHA-256: ${item.sha256}`,
+            text: shortHash,
+            onclick: () => copyText(item.sha256, `Copied SHA-256 (${shortHash}…)`) ,
+          })
+        : el("span", { class: "muted-xs", text: "—" });
+      tbody.appendChild(el("tr", {}, [
+        el("td", { class: "muted-xs", text: when }),
+        el("td", {}, [
+          el("strong", { text: item.filename || "pasted-data" }),
+          item.duplicate_of ? el("div", {}, [el("span", { class: "badge badge-amber", text: "Duplicate hash (already imported)" })]) : null,
+        ]),
+        el("td", {}, [el("span", { class: "badge", text: item.format || "unknown" })]),
+        el("td", {}, [hashBtn]),
+        el("td", { class: "muted-xs", text: changeParts.join(" • ") }),
+      ]));
+    }
+  }
+
   function switchView(view) {
     state.activeView = view;
     document.querySelectorAll(".mode-tab").forEach((btn) => {
@@ -3321,7 +3393,9 @@
     $("view-tracker").classList.toggle("hidden", view !== "tracker");
     const dirView = $("view-directory");
     if (dirView) dirView.classList.toggle("hidden", view !== "directory");
-    const targetHash = view === "tracker" ? "#tracker" : view === "directory" ? "#brokers" : "";
+    const impView = $("view-imports");
+    if (impView) impView.classList.toggle("hidden", view !== "imports");
+    const targetHash = view === "tracker" ? "#tracker" : view === "directory" ? "#brokers" : view === "imports" ? "#imports" : "";
     const targetUrl = `${window.location.pathname}${window.location.search}${targetHash}`;
     if (window.location.hash !== targetHash) {
       try {
@@ -3332,6 +3406,7 @@
     }
     if (view === "tracker") renderTracker();
     if (view === "directory") renderDirectory();
+    if (view === "imports") renderImports();
   }
 
   // ── Registry Import Handler ─────────────────────────────────────────
@@ -3344,7 +3419,33 @@
       const adapter = $("import-adapter-select").value;
       const result = parseRegistryText(text, sourceLabel, adapter);
       if (!result.brokers.length) throw new Error("No valid broker records found. Check format (CA CPPA CSV or JSON array with 'name' fields).");
+      const fileHash = await sha256Hex(text);
+      const prevDup = fileHash ? (state.importHistory || []).find((h) => h.sha256 === fileHash) : null;
       const summary = mergeBrokersIntoStore(result.brokers);
+      state.importHistory = [
+        {
+          id: Date.now(),
+          imported_at: new Date().toISOString(),
+          filename: sourceLabel,
+          format: result.source,
+          sha256: fileHash,
+          inserted: summary.inserted,
+          updated: summary.updated,
+          total: summary.total,
+          exposures: summary.exposuresImported,
+          scan_diff: summary.scanDiff
+            ? {
+                new: summary.scanDiff.newlyConfirmed.length,
+                still: summary.scanDiff.stillConfirmed.length,
+                cleared: summary.scanDiff.clearedConfirmed.length,
+              }
+            : null,
+          duplicate_of: prevDup ? prevDup.imported_at : null,
+        },
+        ...(state.importHistory || []),
+      ].slice(0, 100);
+      persistImports();
+      renderImports();
       if (summary.exposuresImported && state.activeFilter === "false_positive") {
         // leave filter untouched
       } else if (state.activeFilter !== "all" && summary.inserted > 0) {
@@ -3357,7 +3458,7 @@
       const enrichMsg = summary.selectedEnriched ? " • Current broker enriched!" : "";
       statusBox.textContent = `Imported ${sourceLabel} (${result.source})\n+${summary.inserted} new • ${summary.updated} merged • ${summary.total} total${expMsg}${enrichMsg}`;
       if (!hadBrokers) {
-        $("import-details").open = false;
+        switchView("generator");
       }
       if (statusBoxId === "hero-status-box") $("hero-paste-textarea").value = "";
       else $("paste-import-textarea").value = "";
@@ -3881,6 +3982,14 @@
     $("dir-source-filter")?.addEventListener("change", renderDirectory);
     $("dir-group-families")?.addEventListener("change", renderDirectory);
     $("dir-grouped-first")?.addEventListener("change", renderDirectory);
+    $("goto-imports-btn")?.addEventListener("click", () => switchView("imports"));
+    $("gen-empty-goto-imports-btn")?.addEventListener("click", () => switchView("imports"));
+    $("clear-imports-btn")?.addEventListener("click", () => {
+      state.importHistory = [];
+      persistImports();
+      renderImports();
+      showToast("Import history cleared.");
+    });
     document.querySelectorAll(".dir-sort-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.dirSort;
@@ -4020,21 +4129,21 @@
       title: "How vcdpa-drop Works (100% Local)",
       body: "Welcome! Virginia's VCDPA gives you enforceable rights to delete, opt out, and appeal — but without a state DROP portal or authorized-agent mandate. This tool prepares consumer-originated requests straight from your browser with zero accounts and zero network uploads.",
       tip: "Everything stays in browser storage. Use the arrows or press Esc anytime.",
-      view: "generator",
+      view: "imports",
       getTarget: () => null,
     },
     {
       title: "Import or Paste Your Broker List",
       body: "Drag in a CA CPPA CSV, an Optery/markramm JSON file, or paste LLM-converted JSON directly here. As soon as one or more brokers are loaded, the full 1-2-3 Request Generator opens automatically.",
       tip: "Just exploring? Click 'Try with 6 Demo Brokers' to preview the full workflow without uploading anything.",
-      view: "generator",
+      view: "imports",
       getTarget: () => document.querySelector("#hero-dropzone"),
     },
     {
       title: "Download Vetted Lists or Convert an Exposure Scan",
       body: "Grab the official CA CPPA Data Broker Registry CSV (recommended primary seed), optional community JSON directories, or run a free exposure scan (e.g. Kanary, Optery) and click 'Preview LLM Prompt' to convert it into drop-in JSON.",
       tip: "Skip DOB during scans and redact your personal info before pasting into any external LLM.",
-      view: "generator",
+      view: "imports",
       getTarget: () => document.querySelector(".hero-guide-card"),
     },
     {
@@ -4056,9 +4165,9 @@
     },
     {
       title: "Seed Brokers or Import an Exposure Scan",
-      body: "Instead of blasting 500+ brokers blindly, start with a vetted CA CPPA CSV export or a free exposure scan (such as Kanary or Optery Basic) so you only contact brokers that actually hold your data.",
+      body: "Instead of blasting 500+ brokers blindly, start with a vetted CA CPPA CSV export or a free exposure scan (such as Kanary or Optery Basic) in Data & Imports so you only contact brokers that actually hold your data.",
       tip: "Skip DOB during scans and redact your personal info before pasting the report into an LLM using 'Preview LLM Prompt'.",
-      view: "generator",
+      view: "imports",
       getTarget: () => document.querySelector("#import-details"),
       prepare: () => { $("import-details").open = true; },
     },
@@ -4068,7 +4177,6 @@
       tip: "Many people-search sites are white-label clones. Click 'Jump to Parent' to suppress an entire cluster in one request.",
       view: "generator",
       getTarget: () => document.querySelector("#selected-broker-card"),
-      prepare: () => { $("import-details").open = false; },
     },
     {
       title: "Required Field: Full Name",
@@ -4256,7 +4364,9 @@
     tourState.active = false;
     $("tour-layer").classList.add("hidden");
     $("tour-spotlight").classList.add("hidden");
-    if (!state.brokers.length) $("import-details").open = true;
+    if (!state.brokers.length) {
+      /* empty hero is visible in Data & Imports */
+    }
     markTourSeen();
   }
 
@@ -4305,6 +4415,9 @@
 
     if (doBrokers) {
       safeRemove(STORAGE_KEYS.brokers);
+      safeRemove(STORAGE_KEYS.imports);
+      state.importHistory = [];
+      renderImports();
       state.brokers = [];
       state.selectedBrokerSlug = "";
       state.activeFilter = "all";
@@ -4360,7 +4473,7 @@
     renderBrokerSelector();
     renderTracker();
     updateLivePreview();
-    if (doBrokers) switchView("generator");
+    if (doBrokers) switchView("imports");
     showToast(`Cleared: ${cleared.join(", ")}.`);
   }
 
@@ -4509,7 +4622,7 @@
       tourState.index += 1;
       renderTourStep();
     } else {
-      switchView("generator");
+      switchView(state.brokers.length ? "generator" : "imports");
       closeTour();
     }
   });
@@ -4588,14 +4701,25 @@
     updateLivePreview();
   });
 
-  if (window.location.hash === "#tracker") {
+  const initHash = window.location.hash;
+  if (initHash === "#tracker") {
     switchView("tracker");
-  } else if (window.location.hash === "#brokers") {
+  } else if (initHash === "#brokers") {
     switchView("directory");
+  } else if (initHash === "#imports") {
+    switchView("imports");
+  } else if (initHash === "#generator") {
+    switchView("generator");
+  } else if (!state.brokers.length) {
+    switchView("imports");
+  } else if (state.requests.length > 0) {
+    switchView("tracker");
+  } else {
+    switchView("generator");
   }
   window.addEventListener("hashchange", () => {
     const h = window.location.hash;
-    switchView(h === "#tracker" ? "tracker" : h === "#brokers" ? "directory" : "generator");
+    switchView(h === "#tracker" ? "tracker" : h === "#brokers" ? "directory" : h === "#imports" ? "imports" : "generator");
   });
 
   if (!hasSeenTour() && !window.matchMedia("(max-width: 768px)").matches) {

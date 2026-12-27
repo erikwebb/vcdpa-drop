@@ -195,6 +195,10 @@
     <!-- Clean View Switcher -->
     <div class="mode-bar">
       <nav class="mode-tabs" aria-label="Workspace views">
+        <button class="mode-tab" data-view="imports" type="button">
+          Data &amp; Imports
+          <span id="imports-count-badge" class="count-pill">0</span>
+        </button>
         <button class="mode-tab active" data-view="generator" type="button">Request Generator</button>
         <button class="mode-tab" data-view="tracker" type="button">
           Tracked Requests
@@ -220,111 +224,10 @@
     <!-- VIEW 1: 1-2-3 LIVE REQUEST GENERATOR                               -->
     <!-- ══════════════════════════════════════════════════════════════════ -->
     <section id="view-generator">
-      <!-- Front-and-Center Onboarding Importer (shown whenever 0 brokers imported) -->
-      <div id="empty-import-hero" class="hero-import-grid">
-        <div class="card hero-import-card">
-          <div class="card-step-head">
-            <span class="step-badge step-badge-blue">1</span>
-            <h2>Import Your Broker List to Get Started</h2>
-          </div>
-          <p class="muted-xs mb-md">
-            Everything stays <strong>100% in your browser</strong>. Import a vetted <strong>CA CPPA CSV</strong>,
-            community directory JSON, or a redacted exposure scan converted via LLM.
-          </p>
-
-          <div id="hero-dropzone" class="dropzone dropzone-lg">
-            <input type="file" id="hero-file-input" accept=".csv,.json,text/csv,application/json" aria-label="Import broker list file" />
-            <div class="dropzone-content">
-              <svg width="42" height="42" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
-              </svg>
-              <p class="dropzone-title-lg">Drop CA CPPA CSV or JSON file here</p>
-              <p class="dropzone-sub">Auto-detects CA CPPA, Optery, markramm, and custom/LLM exposure arrays</p>
-            </div>
-          </div>
-
-          <div class="field mt-sm">
-            <label for="hero-paste-textarea">Or Paste JSON / CSV Directly</label>
-            <textarea id="hero-paste-textarea" class="paste-box hero-paste-box" placeholder='[{"name":"Example Broker","website":"https://example.com","exposure_status":"confirmed","exposed_fields":["street_address","phone"]}]'></textarea>
-          </div>
-
-          <div class="hero-actions">
-            <button id="hero-import-btn" class="btn btn-primary" type="button">Import &amp; Continue →</button>
-            <button id="hero-load-demo-btn" class="btn btn-outline" type="button">Try with 6 Demo Brokers</button>
-          </div>
-
-          <div id="hero-status-box" class="import-feedback hidden"></div>
-        </div>
-
-        <div class="card hero-guide-card">
-          <div class="card-step-head">
-            <span class="step-badge">↓</span>
-            <h2>
-              Get a Broker List (Free Sources)
-              <span class="tooltip-wrap" tabindex="0" role="img" aria-label="Comparison of free broker list sources">
-                <span class="help-dot">?</span>
-                <span class="tooltip-bubble tooltip-bubble-below" role="tooltip">
-                  <strong>Source Comparison (Pros &amp; Cons):</strong><br />
-                  • <strong>Optery (Directory JSON):</strong> Best people-search coverage &amp; email count (940+ brokers, ~790 with privacy emails) plus direct opt-out portals.<br />
-                  • <strong>markramm (Multi-State JSON):</strong> Multi-state aggregation (CA + VT, ~595 brokers) with suppression centers and intake tiers.<br />
-                  • <strong>CA CPPA (Official CSV):</strong> Direct 1-click official government download from cppa.ca.gov.<br />
-                  • <strong>Exposure Scans (Kanary/Optery):</strong> Solves the disclosure paradox by flagging which brokers hold your data — pair with a directory above.
-                </span>
-              </span>
-            </h2>
-          </div>
-
-          <div class="source-list">
-            <a class="source-card source-primary" href="https://github.com/optery/optery-data-brokers-directory" target="_blank" rel="noopener noreferrer">
-              <div class="source-card-top">
-                <strong>Optery Data Brokers Directory</strong>
-                <span class="badge badge-emerald">Recommended • Best People-Search &amp; Email Coverage</span>
-              </div>
-              <p class="source-card-desc">940+ consumer people-search sites &amp; data brokers (~790 with privacy emails) plus direct opt-out URLs (<code>data/data-brokers.json</code>, CC BY-NC-SA 4.0).</p>
-              <span class="source-card-cta">Open on GitHub ↗</span>
-            </a>
-
-            <a class="source-card" href="https://github.com/markramm/data-broker-registry" target="_blank" rel="noopener noreferrer">
-              <div class="source-card-top">
-                <strong>markramm Data Broker Registry</strong>
-                <span class="badge badge-blue">Multi-State JSON</span>
-              </div>
-              <p class="source-card-desc">Multi-state aggregation (CA + VT) with verified privacy emails, suppression centers, and intake tiers (<code>data/brokers.json</code>).</p>
-              <span class="source-card-cta">Open on GitHub ↗</span>
-            </a>
-
-            <a class="source-card" href="https://cppa.ca.gov/data_broker_registry/" target="_blank" rel="noopener noreferrer">
-              <div class="source-card-top">
-                <strong>CA CPPA Data Broker Registry</strong>
-                <span class="badge">Official State CSV • 1-Click</span>
-              </div>
-              <p class="source-card-desc">Official California state registry export from cppa.ca.gov. Clean 1-click download covering registered national data brokers.</p>
-              <span class="source-card-cta">Download from cppa.ca.gov ↗</span>
-            </a>
-          </div>
-
-          <div class="tip-box mt-sm">
-            <div class="tip-head">
-              <strong>+ Pair with an exposure scan (Kanary, Optery)</strong>
-            </div>
-            <p class="muted-xs">
-              <strong>Best used together:</strong> Import a contact directory above (like <strong>markramm</strong> or <strong>CA CPPA</strong>)
-              for verified privacy emails &amp; opt-out URLs, then also import a free scan from
-              <a href="https://www.kanary.com/" target="_blank" rel="noopener noreferrer"><strong>Kanary ↗</strong></a> or
-              <a href="https://www.optery.com/" target="_blank" rel="noopener noreferrer"><strong>Optery Basic ↗</strong></a> (skip DOB)
-              to tag <em>Confirmed</em> exposures and exposed fields. Scans intentionally omit unverified contact emails.
-            </p>
-          </div>
-
-          <div class="btn-grid-2 mt-sm">
-            <button id="hero-copy-prompt-btn" class="btn btn-secondary btn-sm" type="button">Preview LLM Prompt</button>
-            <button id="hero-start-tour-btn" class="btn btn-subtle btn-sm" type="button">Interactive Guide</button>
-          </div>
-
-          <div class="hero-privacy-note">
-            <strong>Zero upload guarantee:</strong> Enforced by CSP <code>connect-src 'none'</code>. Files and pasted lists are parsed purely inside your browser and saved to <code>localStorage</code>.
-          </div>
-        </div>
+      <div id="generator-empty-note" class="card hidden">
+        <h2>No brokers imported yet</h2>
+        <p class="muted-xs">Import a registry CSV/JSON, exposure scan, or demo brokers in <strong>Data &amp; Imports</strong> to start generating requests.</p>
+        <button id="gen-empty-goto-imports-btn" class="btn btn-primary btn-sm mt-sm" type="button">Go to Data &amp; Imports →</button>
       </div>
 
       <!-- Full 1-2-3 Workspace (shown once 1+ brokers are imported) -->
@@ -423,80 +326,9 @@
             </div>
           </details>
 
-          <!-- Collapsible Client-Side Registry & Exposure Report Importer -->
-          <details id="import-details" class="accordion">
-            <summary>
-              <span>Import CA CPPA CSV / Exposure Report (JSON)</span>
-              <span class="chevron">▼</span>
-            </summary>
-            <div class="accordion-body">
-              <div class="source-pills-row">
-                <span class="source-pills-label">
-                  Download:
-                  <span class="tooltip-wrap" tabindex="0" role="img" aria-label="Compare download sources">
-                    <span class="help-dot">?</span>
-                    <span class="tooltip-bubble tooltip-bubble-below" role="tooltip">
-                      <strong>Source Comparison:</strong><br />
-                      • <strong>Optery JSON:</strong> Best people-search coverage &amp; email count (940+ brokers, ~790 emails) plus opt-out portal URLs.<br />
-                      • <strong>markramm JSON:</strong> Multi-state (CA + VT, ~595 brokers) with suppression centers and intake tiers.<br />
-                      • <strong>CA CPPA CSV:</strong> Official state government download from cppa.ca.gov.
-                    </span>
-                  </span>
-                </span>
-                <a class="source-pill" href="https://github.com/optery/optery-data-brokers-directory" target="_blank" rel="noopener noreferrer">Optery JSON (Best Match) ↗</a>
-                <a class="source-pill" href="https://github.com/markramm/data-broker-registry" target="_blank" rel="noopener noreferrer">markramm JSON ↗</a>
-                <a class="source-pill" href="https://cppa.ca.gov/data_broker_registry/" target="_blank" rel="noopener noreferrer">CA CPPA CSV ↗</a>
-              </div>
-
-              <div class="tip-box">
-                <div class="tip-head">
-                  <strong>Tip: Free Exposure Scans (Kanary, Optery)</strong>
-                  <button id="copy-llm-prompt-btn" class="btn btn-secondary btn-xs" type="button">Preview LLM Prompt</button>
-                </div>
-                <p class="muted-xs">
-                  Run a free data broker scan on <a href="https://www.kanary.com/" target="_blank" rel="noopener noreferrer"><strong>Kanary ↗</strong></a> or
-                  <a href="https://www.optery.com/" target="_blank" rel="noopener noreferrer"><strong>Optery ↗</strong></a> with minimal info (skip DOB), then <strong>redact your personal data</strong>
-                  before pasting the broker list into an LLM with this prompt to get drop-in JSON.
-                </p>
-              </div>
-
-              <div class="field">
-                <label for="import-adapter-select">Registry Format</label>
-                <select id="import-adapter-select">
-                  <option value="auto">Auto-detect (CA CPPA CSV / JSON)</option>
-                  <option value="ca_cppa">CA CPPA Data Broker Registry (CSV)</option>
-                  <option value="optery">Optery Directory (JSON)</option>
-                  <option value="markramm">markramm Registry (JSON)</option>
-                  <option value="custom">Custom / LLM Exposure Array (JSON)</option>
-                </select>
-              </div>
-
-              <div id="registry-dropzone" class="dropzone">
-                <input type="file" id="registry-file-input" accept=".csv,.json,text/csv,application/json" aria-label="Import registry file" />
-                <div class="dropzone-content">
-                  <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
-                  </svg>
-                  <p class="dropzone-title">Drop registry CSV or JSON here</p>
-                  <p class="dropzone-sub">Parsed 100% locally in your browser &amp; merged into localStorage</p>
-                </div>
-              </div>
-
-              <div class="field mt-sm">
-                <label for="paste-import-textarea">Or Paste JSON / CSV Directly</label>
-                <textarea id="paste-import-textarea" class="paste-box" placeholder='[{"name":"Example Broker","website":"https://example.com","exposure_status":"confirmed","exposed_fields":["street_address","phone"]}]'></textarea>
-              </div>
-              <button id="paste-import-btn" class="btn btn-outline btn-sm btn-full" type="button">Import Pasted Data</button>
-
-              <div id="import-status-box" class="import-feedback hidden"></div>
-
-              <div class="import-footer-links">
-                <button id="reset-demo-brokers-btn" class="link-btn" type="button">Try with synthetic demo brokers</button>
-                <span class="muted-xs">•</span>
-                <button id="clear-brokers-btn" class="link-btn danger-link" type="button">Clear directory</button>
-              </div>
-            </div>
-          </details>
+          <div class="import-footer-links" style="margin-top:0.5rem;">
+            <button id="goto-imports-btn" class="link-btn" type="button">+ Import scan or registry →</button>
+          </div>
         </div>
 
         <!-- Step 2: Request & Identity Details -->
@@ -1060,7 +892,7 @@
         </div>
 
         <div class="table-wrap mt-sm">
-          <table class="data-table directory-table">
+          <table class="data-table imports-table">
             <thead>
               <tr>
                 <th><button type="button" class="sort-th-btn dir-sort-btn" data-dir-sort="name">Broker <span class="sort-ind">⇅</span></button></th>
@@ -1071,6 +903,221 @@
               </tr>
             </thead>
             <tbody id="directory-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- VIEW 4: DATA & IMPORTS (IMPORTER + SHA-256 HISTORY)                -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section id="view-imports" class="hidden">
+      <!-- Front-and-Center Onboarding Importer (shown whenever 0 brokers imported) -->
+      <div id="empty-import-hero" class="hero-import-grid">
+        <div class="card hero-import-card">
+          <div class="card-step-head">
+            <span class="step-badge step-badge-blue">1</span>
+            <h2>Import Your Broker List to Get Started</h2>
+          </div>
+          <p class="muted-xs mb-md">
+            Everything stays <strong>100% in your browser</strong>. Import a vetted <strong>CA CPPA CSV</strong>,
+            community directory JSON, or a redacted exposure scan converted via LLM.
+          </p>
+
+          <div id="hero-dropzone" class="dropzone dropzone-lg">
+            <input type="file" id="hero-file-input" accept=".csv,.json,text/csv,application/json" aria-label="Import broker list file" />
+            <div class="dropzone-content">
+              <svg width="42" height="42" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+              </svg>
+              <p class="dropzone-title-lg">Drop CA CPPA CSV or JSON file here</p>
+              <p class="dropzone-sub">Auto-detects CA CPPA, Optery, markramm, and custom/LLM exposure arrays</p>
+            </div>
+          </div>
+
+          <div class="field mt-sm">
+            <label for="hero-paste-textarea">Or Paste JSON / CSV Directly</label>
+            <textarea id="hero-paste-textarea" class="paste-box hero-paste-box" placeholder='[{"name":"Example Broker","website":"https://example.com","exposure_status":"confirmed","exposed_fields":["street_address","phone"]}]'></textarea>
+          </div>
+
+          <div class="hero-actions">
+            <button id="hero-import-btn" class="btn btn-primary" type="button">Import &amp; Continue →</button>
+            <button id="hero-load-demo-btn" class="btn btn-outline" type="button">Try with 6 Demo Brokers</button>
+          </div>
+
+          <div id="hero-status-box" class="import-feedback hidden"></div>
+        </div>
+
+        <div class="card hero-guide-card">
+          <div class="card-step-head">
+            <span class="step-badge">↓</span>
+            <h2>
+              Get a Broker List (Free Sources)
+              <span class="tooltip-wrap" tabindex="0" role="img" aria-label="Comparison of free broker list sources">
+                <span class="help-dot">?</span>
+                <span class="tooltip-bubble tooltip-bubble-below" role="tooltip">
+                  <strong>Source Comparison (Pros &amp; Cons):</strong><br />
+                  • <strong>Optery (Directory JSON):</strong> Best people-search coverage &amp; email count (940+ brokers, ~790 with privacy emails) plus direct opt-out portals.<br />
+                  • <strong>markramm (Multi-State JSON):</strong> Multi-state aggregation (CA + VT, ~595 brokers) with suppression centers and intake tiers.<br />
+                  • <strong>CA CPPA (Official CSV):</strong> Direct 1-click official government download from cppa.ca.gov.<br />
+                  • <strong>Exposure Scans (Kanary/Optery):</strong> Solves the disclosure paradox by flagging which brokers hold your data — pair with a directory above.
+                </span>
+              </span>
+            </h2>
+          </div>
+
+          <div class="source-list">
+            <a class="source-card source-primary" href="https://github.com/optery/optery-data-brokers-directory" target="_blank" rel="noopener noreferrer">
+              <div class="source-card-top">
+                <strong>Optery Data Brokers Directory</strong>
+                <span class="badge badge-emerald">Recommended • Best People-Search &amp; Email Coverage</span>
+              </div>
+              <p class="source-card-desc">940+ consumer people-search sites &amp; data brokers (~790 with privacy emails) plus direct opt-out URLs (<code>data/data-brokers.json</code>, CC BY-NC-SA 4.0).</p>
+              <span class="source-card-cta">Open on GitHub ↗</span>
+            </a>
+
+            <a class="source-card" href="https://github.com/markramm/data-broker-registry" target="_blank" rel="noopener noreferrer">
+              <div class="source-card-top">
+                <strong>markramm Data Broker Registry</strong>
+                <span class="badge badge-blue">Multi-State JSON</span>
+              </div>
+              <p class="source-card-desc">Multi-state aggregation (CA + VT) with verified privacy emails, suppression centers, and intake tiers (<code>data/brokers.json</code>).</p>
+              <span class="source-card-cta">Open on GitHub ↗</span>
+            </a>
+
+            <a class="source-card" href="https://cppa.ca.gov/data_broker_registry/" target="_blank" rel="noopener noreferrer">
+              <div class="source-card-top">
+                <strong>CA CPPA Data Broker Registry</strong>
+                <span class="badge">Official State CSV • 1-Click</span>
+              </div>
+              <p class="source-card-desc">Official California state registry export from cppa.ca.gov. Clean 1-click download covering registered national data brokers.</p>
+              <span class="source-card-cta">Download from cppa.ca.gov ↗</span>
+            </a>
+          </div>
+
+          <div class="tip-box mt-sm">
+            <div class="tip-head">
+              <strong>+ Pair with an exposure scan (Kanary, Optery)</strong>
+            </div>
+            <p class="muted-xs">
+              <strong>Best used together:</strong> Import a contact directory above (like <strong>markramm</strong> or <strong>CA CPPA</strong>)
+              for verified privacy emails &amp; opt-out URLs, then also import a free scan from
+              <a href="https://www.kanary.com/" target="_blank" rel="noopener noreferrer"><strong>Kanary ↗</strong></a> or
+              <a href="https://www.optery.com/" target="_blank" rel="noopener noreferrer"><strong>Optery Basic ↗</strong></a> (skip DOB)
+              to tag <em>Confirmed</em> exposures and exposed fields. Scans intentionally omit unverified contact emails.
+            </p>
+          </div>
+
+          <div class="btn-grid-2 mt-sm">
+            <button id="hero-copy-prompt-btn" class="btn btn-secondary btn-sm" type="button">Preview LLM Prompt</button>
+            <button id="hero-start-tour-btn" class="btn btn-subtle btn-sm" type="button">Interactive Guide</button>
+          </div>
+
+          <div class="hero-privacy-note">
+            <strong>Zero upload guarantee:</strong> Enforced by CSP <code>connect-src 'none'</code>. Files and pasted lists are parsed purely inside your browser and saved to <code>localStorage</code>.
+          </div>
+        </div>
+      </div>
+
+      <div id="imports-loaded-card" class="card mb-sm hidden">
+        <div class="tracker-toolbar">
+          <div>
+            <h2>Import Registries &amp; Exposure Scans</h2>
+            <p class="muted-xs">Import CA CPPA CSV, Optery Directory JSON, markramm JSON, or LLM-converted exposure scans. All parsing happens 100% locally in your browser.</p>
+          </div>
+        </div>
+        <div id="import-details" class="mt-sm">
+          <div class="source-pills-row">
+              <span class="source-pills-label">
+                Download:
+                <span class="tooltip-wrap" tabindex="0" role="img" aria-label="Compare download sources">
+                  <span class="help-dot">?</span>
+                  <span class="tooltip-bubble tooltip-bubble-below" role="tooltip">
+                    <strong>Source Comparison:</strong><br />
+                    • <strong>Optery JSON:</strong> Best people-search coverage &amp; email count (940+ brokers, ~790 emails) plus opt-out portal URLs.<br />
+                    • <strong>markramm JSON:</strong> Multi-state (CA + VT, ~595 brokers) with suppression centers and intake tiers.<br />
+                    • <strong>CA CPPA CSV:</strong> Official state government download from cppa.ca.gov.
+                  </span>
+                </span>
+              </span>
+              <a class="source-pill" href="https://github.com/optery/optery-data-brokers-directory" target="_blank" rel="noopener noreferrer">Optery JSON (Best Match) ↗</a>
+              <a class="source-pill" href="https://github.com/markramm/data-broker-registry" target="_blank" rel="noopener noreferrer">markramm JSON ↗</a>
+              <a class="source-pill" href="https://cppa.ca.gov/data_broker_registry/" target="_blank" rel="noopener noreferrer">CA CPPA CSV ↗</a>
+            </div>
+
+            <div class="tip-box">
+              <div class="tip-head">
+                <strong>Tip: Free Exposure Scans (Kanary, Optery)</strong>
+                <button id="copy-llm-prompt-btn" class="btn btn-secondary btn-xs" type="button">Preview LLM Prompt</button>
+              </div>
+              <p class="muted-xs">
+                Run a free data broker scan on <a href="https://www.kanary.com/" target="_blank" rel="noopener noreferrer"><strong>Kanary ↗</strong></a> or
+                <a href="https://www.optery.com/" target="_blank" rel="noopener noreferrer"><strong>Optery ↗</strong></a> with minimal info (skip DOB), then <strong>redact your personal data</strong>
+                before pasting the broker list into an LLM with this prompt to get drop-in JSON.
+              </p>
+            </div>
+
+            <div class="field">
+              <label for="import-adapter-select">Registry Format</label>
+              <select id="import-adapter-select">
+                <option value="auto">Auto-detect (CA CPPA CSV / JSON)</option>
+                <option value="ca_cppa">CA CPPA Data Broker Registry (CSV)</option>
+                <option value="optery">Optery Directory (JSON)</option>
+                <option value="markramm">markramm Registry (JSON)</option>
+                <option value="custom">Custom / LLM Exposure Array (JSON)</option>
+              </select>
+            </div>
+
+            <div id="registry-dropzone" class="dropzone">
+              <input type="file" id="registry-file-input" accept=".csv,.json,text/csv,application/json" aria-label="Import registry file" />
+              <div class="dropzone-content">
+                <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                </svg>
+                <p class="dropzone-title">Drop registry CSV or JSON here</p>
+                <p class="dropzone-sub">Parsed 100% locally in your browser &amp; merged into localStorage</p>
+              </div>
+            </div>
+
+            <div class="field mt-sm">
+              <label for="paste-import-textarea">Or Paste JSON / CSV Directly</label>
+              <textarea id="paste-import-textarea" class="paste-box" placeholder='[{"name":"Example Broker","website":"https://example.com","exposure_status":"confirmed","exposed_fields":["street_address","phone"]}]'></textarea>
+            </div>
+            <button id="paste-import-btn" class="btn btn-outline btn-sm btn-full" type="button">Import Pasted Data</button>
+
+            <div id="import-status-box" class="import-feedback hidden"></div>
+
+            <div class="import-footer-links">
+              <button id="reset-demo-brokers-btn" class="link-btn" type="button">Try with synthetic demo brokers</button>
+              <span class="muted-xs">•</span>
+              <button id="clear-brokers-btn" class="link-btn danger-link" type="button">Clear directory</button>
+            </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tracker-toolbar">
+          <div>
+            <h2>Import History</h2>
+            <p class="muted-xs">Local record of imported registries and exposure scans with SHA-256 file hashes for duplicate detection and change tracking.</p>
+          </div>
+          <div class="toolbar-actions">
+            <button id="clear-imports-btn" class="btn btn-outline btn-sm" type="button">Clear History</button>
+          </div>
+        </div>
+
+        <div class="table-wrap mt-sm">
+          <table class="data-table imports-table">
+            <thead>
+              <tr>
+                <th>Imported</th>
+                <th>File / Source</th>
+                <th>Format</th>
+                <th>SHA-256 Hash</th>
+                <th>Changes</th>
+              </tr>
+            </thead>
+            <tbody id="imports-tbody"></tbody>
           </table>
         </div>
       </div>
