@@ -521,6 +521,32 @@ code {
   transition: width 0.25s ease;
 }
 
+.scan-diff-banner {
+  margin-bottom: 0.72rem;
+  padding: 0.58rem 0.72rem;
+  border-radius: var(--radius-sm);
+  background: var(--emerald-50, #ecfdf5);
+  border: 1px solid var(--emerald-200, #a7f3d0);
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  color: var(--text);
+}
+
+.scan-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.scan-diff-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
 /* Step 2 Summary Pill */
 .step2-head {
   display: flex;

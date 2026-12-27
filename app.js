@@ -698,10 +698,14 @@
 
     const prevSelected = bySlug.get(state.selectedBrokerSlug);
     const prevSelectedIntake = prevSelected ? prevSelected.intake_method : "";
+    const prevConfirmedSlugs = new Set(
+      state.brokers.filter((b) => getExposure(b.slug).status === "confirmed").map((b) => b.slug)
+    );
 
     let inserted = 0;
     let updated = 0;
     let exposuresImported = 0;
+    const incomingConfirmedSlugs = new Set();
     for (const rawInc of incomingList) {
       const { _exposure, ...inc } = rawInc;
       const normName = normalizeMatchName(inc.name);
@@ -723,6 +727,9 @@
       if (_exposure) {
         updateExposure(targetSlug, _exposure);
         exposuresImported += 1;
+        if (_exposure.status === "confirmed") {
+          incomingConfirmedSlugs.add(targetSlug);
+        }
       }
 
       const existing = matchedSlug ? bySlug.get(matchedSlug) : null;
@@ -766,7 +773,14 @@
       prevSelected && nextSelected && prevSelectedIntake === "manual" && nextSelected.intake_method !== "manual"
     );
     persistBrokers();
-    return { inserted, updated, total: state.brokers.length, exposuresImported, selectedEnriched };
+    let scanDiff = null;
+    if (exposuresImported > 0 && prevConfirmedSlugs.size > 0) {
+      const newlyConfirmed = [...incomingConfirmedSlugs].filter((s) => !prevConfirmedSlugs.has(s));
+      const stillConfirmed = [...incomingConfirmedSlugs].filter((s) => prevConfirmedSlugs.has(s));
+      const clearedConfirmed = [...prevConfirmedSlugs].filter((s) => !incomingConfirmedSlugs.has(s));
+      scanDiff = { newlyConfirmed, stillConfirmed, clearedConfirmed };
+    }
+    return { inserted, updated, total: state.brokers.length, exposuresImported, selectedEnriched, scanDiff };
   }
 
   // ── VCDPA Templates & Dispatch Builders ─────────────────────────────
@@ -841,10 +855,80 @@
       const req = getLatestRequestForBroker(b.slug);
       return req && req.status !== "draft";
     }).length;
+    const resolved = confirmed.filter((b) => {
+      const req = getLatestRequestForBroker(b.slug);
+      return req && ["fulfilled", "suppressed", "not_found"].includes(req.status);
+    }).length;
     const pct = Math.round((submitted / confirmed.length) * 100);
-    $("confirmed-progress-text").textContent = `${submitted} / ${confirmed.length} submitted (${pct}%)`;
+    const resPart = resolved ? ` • ${resolved} resolved` : "";
+    $("confirmed-progress-text").textContent = `${submitted} / ${confirmed.length} submitted (${pct}%)${resPart}`;
     $("confirmed-progress-fill").style.width = `${pct}%`;
     wrap.classList.remove("hidden");
+  }
+
+  function renderScanDiffBanner(scanDiff) {
+    const banner = $("scan-diff-banner");
+    if (!banner) return;
+    if (!scanDiff) {
+      banner.classList.add("hidden");
+      banner.innerHTML = "";
+      return;
+    }
+    const { newlyConfirmed, stillConfirmed, clearedConfirmed } = scanDiff;
+    banner.innerHTML = "";
+
+    const head = el("div", { class: "scan-diff-head" });
+    head.appendChild(el("strong", {
+      text: `Re-Scan Comparison: ${newlyConfirmed.length} new • ${stillConfirmed.length} still exposed • ${clearedConfirmed.length} cleared`,
+    }));
+    const dismissBtn = el("button", {
+      type: "button",
+      class: "btn btn-outline btn-xs",
+      text: "Dismiss",
+      onClick: () => banner.classList.add("hidden"),
+    });
+    head.appendChild(dismissBtn);
+    banner.appendChild(head);
+
+    if (clearedConfirmed.length) {
+      const names = clearedConfirmed
+        .slice(0, 5)
+        .map((s) => state.brokers.find((b) => b.slug === s)?.name || s);
+      const extra = clearedConfirmed.length > 5 ? ` (+${clearedConfirmed.length - 5} more)` : "";
+      banner.appendChild(el("div", {
+        class: "muted-xs",
+        text: `No longer listed in new scan: ${names.join(", ")}${extra}`,
+      }));
+
+      const actions = el("div", { class: "scan-diff-actions" });
+      actions.appendChild(el("button", {
+        type: "button",
+        class: "btn btn-emerald btn-xs",
+        text: `Mark ${clearedConfirmed.length} Cleared as Fulfilled`,
+        onClick: () => {
+          const today = todayISO();
+          let updatedReqs = 0;
+          for (const slug of clearedConfirmed) {
+            const curExp = getExposure(slug);
+            const note = [curExp.evidence_note, `Cleared in re-scan ${today}`].filter(Boolean).join(" • ");
+            updateExposure(slug, { status: "unreviewed", evidence_note: note });
+            const req = getLatestRequestForBroker(slug);
+            if (req && !["fulfilled", "suppressed", "not_found", "withdrawn"].includes(req.status)) {
+              if (transitionRequest(req.id, "fulfilled", `Cleared in re-scan ${today}`)) {
+                updatedReqs += 1;
+              }
+            }
+          }
+          banner.classList.add("hidden");
+          renderBrokerSelector();
+          updateLivePreview();
+          renderTracker();
+          showToast(`Cleared ${clearedConfirmed.length} broker(s) from Confirmed (${updatedReqs} request(s) marked fulfilled).`);
+        },
+      }));
+      banner.appendChild(actions);
+    }
+    banner.classList.remove("hidden");
   }
 
   function renderFilterCounts() {
@@ -2685,6 +2769,7 @@
       if (statusBoxId === "hero-status-box") $("hero-paste-textarea").value = "";
       else $("paste-import-textarea").value = "";
       renderBrokerSelector();
+      renderScanDiffBanner(summary.scanDiff);
       updateLivePreview();
       renderTracker();
       showToast(`Imported: +${summary.inserted} new, ${summary.updated} merged (${summary.total} total)${expMsg}${enrichMsg}`);
@@ -2889,6 +2974,7 @@
     $("broker-search-input").addEventListener("input", (e) => {
       state.searchQuery = e.target.value;
       renderBrokerSelector();
+      renderScanDiffBanner(summary.scanDiff);
       updateLivePreview();
     });
 
@@ -2946,6 +3032,7 @@
       state.batchSelected.clear();
       persistBrokers();
       renderBrokerSelector();
+      renderScanDiffBanner(summary.scanDiff);
       updateLivePreview();
       showToast("Local broker directory cleared.");
     });
@@ -3038,6 +3125,7 @@
         });
       }
       renderBrokerSelector();
+      renderScanDiffBanner(summary.scanDiff);
       updateLivePreview();
       if (!silent) showToast(`Next portal: ${next.name}`);
     }
