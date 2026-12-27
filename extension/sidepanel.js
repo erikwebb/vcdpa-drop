@@ -174,6 +174,92 @@
     "app.onetrust.com",
   ]);
 
+  const CONTROLLER_CLUSTERS = [
+    { label: "PeopleConnect", domains: ["peopleconnect.us", "intelius.com", "truthfinder.com", "instantcheckmate.com", "ussearch.com", "zabasearch.com", "addresses.com", "classmates.com", "anywho.com", "publicrecordsnow.com", "allareacodes.com", "emailfinder.com", "phonesbook.com", "thecontrol.com"] },
+    { label: "BeenVerified", domains: ["beenverified.com", "peoplelooker.com", "neighborwho.com", "numberguru.com", "ownerly.com", "bumper.com", "reversephonecheck.com"] },
+    { label: "InfoTracer", domains: ["infotracer.com", "courtrecords.us", "staterecords.org", "countyrecords.org", "arrestfacts.com", "recordsfinder.com"] },
+    { label: "National Data Analytics / SpyFly", domains: ["publicdatacheck.com", "publicrecordreports.com", "quickpublicrecords.com", "searchpublicrecords.com", "spyfly.com"] },
+    { label: "Whitepages", domains: ["whitepages.com", "411.com"] },
+    { label: "LexisNexis", domains: ["lexisnexis.com", "accurint.com", "bridgerinsight.com"] },
+    { label: "Acxiom", domains: ["acxiom.com", "aboutthedata.com"] },
+  ];
+
+  function getBrokerClusterInfo(b) {
+    const hosts = [b.website, b.opt_out_url, b.suppression_portal_url, b.dsar_portal_url]
+      .filter(Boolean)
+      .map(normDomain);
+    for (let i = 0; i < CONTROLLER_CLUSTERS.length; i++) {
+      if (hosts.some((h) => CONTROLLER_CLUSTERS[i].domains.some((d) => h === d || h.endsWith(`.${d}`)))) {
+        return { key: `cluster:${i}`, label: CONTROLLER_CLUSTERS[i].label };
+      }
+    }
+    return null;
+  }
+
+  function normMailingAddr(addr) {
+    const norm = String(addr || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return norm.length >= 15 ? norm : "";
+  }
+
+  function normPortalPathUrl(u) {
+    if (!u) return "";
+    try {
+      const parsed = new URL(u);
+      const p = parsed.pathname.replace(/\/+$/, "");
+      if (!p || p === "/") return "";
+      return `${parsed.hostname.replace(/^www\./, "").toLowerCase()}${p.toLowerCase()}`;
+    } catch {
+      return "";
+    }
+  }
+
+  function getDistinctiveOptOutPath(u) {
+    if (!u) return "";
+    try {
+      const p = new URL(u).pathname.replace(/\/+$/, "").toLowerCase();
+      const segs = p.split("/").filter(Boolean);
+      if (segs.length >= 2 && p.length >= 14) return p;
+      return "";
+    } catch {
+      return "";
+    }
+  }
+
+  function getSiblingMatches(broker) {
+    if (!broker) return [];
+    const cluster = getBrokerClusterInfo(broker);
+    const portalKey = normPortalPathUrl(broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url);
+    const distPath = getDistinctiveOptOutPath(broker.suppression_portal_url || broker.opt_out_url || broker.dsar_portal_url);
+    const email = String(broker.privacy_email || "").trim().toLowerCase();
+    const addr = normMailingAddr(broker.mailing_address);
+    const parentSlug = broker.parent_controller_slug || "";
+    const matches = [];
+    for (const other of state.brokers) {
+      if (other.slug === broker.slug) continue;
+      if (state.exposures[other.slug]?.status === "false_positive") continue;
+      let confidence = "";
+      if ((parentSlug && (other.slug === parentSlug || other.parent_controller_slug === parentSlug)) || other.parent_controller_slug === broker.slug) {
+        confidence = "high";
+      } else if (cluster && getBrokerClusterInfo(other)?.key === cluster.key) {
+        confidence = "high";
+      } else if (email && String(other.privacy_email || "").trim().toLowerCase() === email) {
+        confidence = "high";
+      } else if (addr && normMailingAddr(other.mailing_address) === addr) {
+        confidence = "high";
+      } else if (portalKey && normPortalPathUrl(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url) === portalKey) {
+        confidence = "high";
+      } else if (distPath && getDistinctiveOptOutPath(other.suppression_portal_url || other.opt_out_url || other.dsar_portal_url) === distPath) {
+        confidence = "medium";
+      }
+      if (confidence) matches.push({ broker: other, confidence });
+    }
+    return matches;
+  }
+
+  function getSiblingBrokers(broker) {
+    return getSiblingMatches(broker).map((m) => m.broker);
+  }
+
   function getSharedPortalHosts() {
     const shared = new Set(SHARED_PORTAL_HOSTS);
     const hostCounts = new Map();
@@ -541,6 +627,29 @@
       cardTitle.textContent = "Log Portal Submission";
       $("ref-input").placeholder = "Confirmation / ticket # (optional)";
     }
+
+    const cascadeLabel = $("ext-cascade-label");
+    if (cascadeLabel) {
+      const sibMatches = latestReq
+        ? getSiblingMatches(broker).filter((m) => {
+            const sr = getLatestRequest(m.broker.slug);
+            return sr && (ALLOWED_TRANSITIONS[sr.status] || []).includes($("status-transition-select").value);
+          })
+        : getSiblingMatches(broker).filter((m) => !isTracked(m.broker.slug));
+      if (sibMatches.length) {
+        const names = sibMatches.slice(0, 3).map((m) => m.broker.name).join(", ");
+        const extra = sibMatches.length > 3 ? ` (+${sibMatches.length - 3} more)` : "";
+        const hasHigh = sibMatches.some((m) => m.confidence === "high");
+        const confNote = hasHigh ? "high confidence" : "medium confidence — verify";
+        $("ext-cascade-siblings").checked = hasHigh;
+        $("ext-cascade-text").textContent = latestReq
+          ? `Also update ${sibMatches.length} sibling(s) (${confNote}): ${names}${extra}`
+          : `Also mark ${sibMatches.length} sibling(s) Sent (${confNote}): ${names}${extra}`;
+        cascadeLabel.classList.remove("hidden");
+      } else {
+        cascadeLabel.classList.add("hidden");
+      }
+    }
   }
 
   async function loadFromStorage() {
@@ -744,8 +853,45 @@
       ],
     };
     await chrome.runtime.sendMessage({ type: "queue_op", op: { type: "log_portal_sent", request: req } });
+
+    let sibCount = 0;
+    const cascadeChk = $("ext-cascade-siblings");
+    if (cascadeChk && !$("ext-cascade-label").classList.contains("hidden") && cascadeChk.checked) {
+      const untrackedSiblings = getSiblingBrokers(broker).filter((s) => !isTracked(s.slug));
+      for (const sib of untrackedSiblings) {
+        const sibResolved = resolveIncludedFields(sib);
+        const sibNotice = buildNotice(sib, sibResolved);
+        const sibSender = buildSenderEmail(sib);
+        const sibReq = {
+          broker_slug: sib.slug,
+          broker_name: sib.name,
+          broker_snapshot: { ...sib },
+          request_type: "deletion_and_opt_out",
+          status: "sent",
+          channel: "web_form",
+          portal_submission_ref: ref,
+          sender_email: sibSender,
+          recipient: sib.privacy_email || "",
+          subject: sibNotice.subject,
+          body: sibNotice.body,
+          created_at: nowIso,
+          sent_at: nowIso,
+          due_date: due,
+          extended: false,
+          appeal_sent_at: null,
+          appeal_due_date: null,
+          events: [
+            { timestamp: nowIso, event_type: "created", from_status: "", to_status: "draft", note: `Shared opt-out via ${broker.name}` },
+            { timestamp: nowIso, event_type: "status_change", from_status: "draft", to_status: "sent", note: `Shared opt-out via ${broker.name}${ref ? ` (ref: ${ref})` : ""}` },
+          ],
+        };
+        await chrome.runtime.sendMessage({ type: "queue_op", op: { type: "log_portal_sent", request: sibReq } });
+        sibCount += 1;
+      }
+    }
+
     $("ref-input").value = "";
-    $("tab-action-status").textContent = `Logged ${broker.name} as sent (due ${due}).`;
+    $("tab-action-status").textContent = `Logged ${broker.name}${sibCount ? ` (+${sibCount} sibling(s))` : ""} as sent (due ${due}).`;
     await loadFromStorage();
     await render(true);
   });
@@ -761,8 +907,24 @@
       type: "queue_op",
       op: { type: "transition_request", requestId: req.id, newStatus, note },
     });
+
+    let sibCount = 0;
+    const cascadeChk = $("ext-cascade-siblings");
+    if (cascadeChk && !$("ext-cascade-label").classList.contains("hidden") && cascadeChk.checked) {
+      for (const sib of getSiblingBrokers(broker)) {
+        const sr = getLatestRequest(sib.slug);
+        if (sr && (ALLOWED_TRANSITIONS[sr.status] || []).includes(newStatus)) {
+          await chrome.runtime.sendMessage({
+            type: "queue_op",
+            op: { type: "transition_request", requestId: sr.id, newStatus, note: note || `Shared opt-out via ${broker.name}` },
+          });
+          sibCount += 1;
+        }
+      }
+    }
+
     $("ref-input").value = "";
-    $("tab-action-status").textContent = `Updated ${broker.name} to ${newStatus.replace(/_/g, " ")}.`;
+    $("tab-action-status").textContent = `Updated ${broker.name}${sibCount ? ` (+${sibCount} sibling(s))` : ""} to ${newStatus.replace(/_/g, " ")}.`;
     await loadFromStorage();
     await render(true);
   });

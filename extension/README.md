@@ -14,7 +14,7 @@ Optional Chrome / Brave / Edge Manifest V3 companion extension for [`vcdpa-drop`
 - **Broker Filter, Search & Smart Matching:** Defaults to **Confirmed** brokers, searches by name/domain, detects shared multi-tenant portal hosts (`submit-irm.trustarc.com`, `privacyportal.onetrust.com`, etc.), and flags low-confidence guesses with a warning.
 - **Strict Quick-Copy & Notice Preview:** One-click copy chips (respecting strict exposure-matched fields), plus **Copy Subject**, **Copy Body**, and collapsible VCDPA request preview.
 - **On-Demand Form Autofill & Capture:** **Fill Visible Fields** (handles React/Vue inputs, `<label>` matching, split First/Last name, `<select>` states, and embedded portal iframes), **Save Profile URL**, and **Detect #** for confirmation references.
-- **Status Tracking & Queue Navigation:** **Save & Mark Sent (45d)**, allowed VCDPA status transitions (`extended 45d`, `fulfilled`, `appealed`, etc.), and **Next Broker →** (navigates straight to the next broker’s opt-out portal).
+- **Status Tracking, Sibling Cascade & Queue Navigation:** **Save & Mark Sent (45d)**, **Undo / Reset** status actions, allowed VCDPA transitions (including **fulfilled (data deleted)** vs. **suppressed (hidden / opted out)**), automatic **Also mark/update sibling(s)** cascade for shared opt-out families (PeopleConnect, BeenVerified, InfoTracer, Whitepages, etc.), and **Next Broker →** (navigates straight to the next broker’s opt-out portal).
 
 ## Sideload Unpacked (Brave / Chrome / Edge)
 1. Open `brave://extensions` (or `chrome://extensions`).
