@@ -2686,7 +2686,12 @@
 
     const allowed = ALLOWED_TRANSITIONS[req.status] || [];
     if (allowed.length) {
-      const select = el("select", {}, allowed.map((s) => el("option", { value: s, text: s.replace(/_/g, " ") })));
+      const statusOptionLabel = (s) => {
+        if (s === "fulfilled") return "fulfilled (data deleted)";
+        if (s === "suppressed") return "suppressed (hidden / opted out)";
+        return s.replace(/_/g, " ");
+      };
+      const select = el("select", {}, allowed.map((s) => el("option", { value: s, text: statusOptionLabel(s) })));
       const noteInput = el("input", { type: "text", placeholder: "Optional note (confirmation ID, reason for extension/denial)..." });
       body.appendChild(el("form", {
         class: "broker-summary stack-sm",
