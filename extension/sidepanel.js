@@ -375,11 +375,42 @@
     }
   }
 
+  function getAttentionReason(slug) {
+    const req = getLatestRequest(slug);
+    if (!req || !req.status) return null;
+    const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    const parseDay = (v) => {
+      const s = String(v || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+      const ms = Date.parse(`${s}T00:00:00Z`);
+      return Number.isFinite(ms) ? ms : null;
+    };
+    if (["sent", "awaiting_verification", "extended_45d", "appealed"].includes(req.status)) {
+      const targetMs = parseDay(req.status === "appealed" ? (req.appeal_due_date || req.due_date) : req.due_date);
+      if (targetMs !== null && targetMs - todayMs <= 3 * 86400000) return "due";
+      return null;
+    }
+    if (req.status === "fulfilled" || req.status === "suppressed") {
+      const events = Array.isArray(req.events) ? req.events : [];
+      let resolvedMs = null;
+      for (let i = events.length - 1; i >= 0; i -= 1) {
+        if (events[i]?.to_status === "fulfilled" || events[i]?.to_status === "suppressed") {
+          resolvedMs = parseDay(events[i].timestamp);
+          if (resolvedMs !== null) break;
+        }
+      }
+      if (resolvedMs === null) resolvedMs = parseDay(req.resolved_at || req.sent_at);
+      if (resolvedMs !== null && todayMs - resolvedMs >= 90 * 86400000) return "recheck";
+    }
+    return null;
+  }
+
   function getFilteredBrokers() {
     const q = (state.searchQuery || "").trim().toLowerCase();
     return state.brokers.filter((b) => {
       const status = state.exposures[b.slug]?.status || "unreviewed";
       if (state.activeFilter === "confirmed" && status !== "confirmed") return false;
+      if (state.activeFilter === "attention" && !getAttentionReason(b.slug)) return false;
       if (state.activeFilter === "not_started" && isTracked(b.slug)) return false;
       if (q) {
         const hay = `${b.name} ${b.website || ""} ${b.opt_out_url || ""}`.toLowerCase();
@@ -391,10 +422,17 @@
 
   function renderFilterCounts() {
     const confirmedCount = state.brokers.filter((b) => (state.exposures[b.slug]?.status || "unreviewed") === "confirmed").length;
+    const attentionCount = state.brokers.filter((b) => Boolean(getAttentionReason(b.slug))).length;
     const notStartedCount = state.brokers.filter((b) => !isTracked(b.slug)).length;
+    if (state.activeFilter === "attention" && attentionCount === 0) {
+      state.activeFilter = confirmedCount > 0 ? "confirmed" : "all";
+    }
     $("fcount-confirmed").textContent = `(${confirmedCount})`;
+    $("fcount-attention").textContent = `(${attentionCount})`;
     $("fcount-not-started").textContent = `(${notStartedCount})`;
     $("fcount-all").textContent = `(${state.brokers.length})`;
+    const attentionBtn = document.querySelector('#ext-filter-chips .fchip[data-filter="attention"]');
+    if (attentionBtn) attentionBtn.classList.toggle("hidden", attentionCount === 0);
     document.querySelectorAll("#ext-filter-chips .fchip").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.filter === state.activeFilter);
     });
