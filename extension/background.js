@@ -6,27 +6,27 @@ const SITE_PATTERNS = [
   "http://localhost/*",
 ];
 
-chrome.runtime.onInstalled.addListener(() => {
+function configurePerTabSidePanel() {
   if (chrome.sidePanel?.setOptions) {
     chrome.sidePanel.setOptions({ enabled: false }).catch(() => {});
   }
   if (chrome.sidePanel?.setPanelBehavior) {
     chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
   }
-});
+}
 
-chrome.action.onClicked.addListener(async (tab) => {
+chrome.runtime.onInstalled.addListener(configurePerTabSidePanel);
+chrome.runtime.onStartup.addListener(configurePerTabSidePanel);
+
+chrome.action.onClicked.addListener((tab) => {
   if (!tab?.id || !chrome.sidePanel) return;
-  try {
-    await chrome.sidePanel.setOptions({
-      tabId: tab.id,
-      path: "sidepanel.html",
-      enabled: true,
-    });
-    await chrome.sidePanel.open({ tabId: tab.id });
-  } catch {
-    /* ignore */
-  }
+  // Call setOptions and open synchronously (no await before open) so the user gesture is preserved.
+  chrome.sidePanel.setOptions({
+    tabId: tab.id,
+    path: "sidepanel.html",
+    enabled: true,
+  }).catch(() => {});
+  chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
 });
 
 async function notifyOpenSiteTabs() {
