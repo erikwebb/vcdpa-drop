@@ -88,6 +88,11 @@ To test registry imports, drag and drop any synthetic sample from [`fixtures/`](
 
 Because `vcdpa-drop` consists solely of static root files (`index.html`, `styles.css`, `app.js`) with relative asset paths, you can deploy directly from the repository root via **GitHub Pages** with zero build pipeline.
 
+## Shared Opt-Out Families & Statuses
+
+- **Shared Opt-Out Families (Sibling Cascade):** Many people-search sites belong to the same parent controller or use the exact same opt-out form (for example, **PeopleConnect** across Intelius/TruthFinder/InstantCheckmate/USSearch/ZabaSearch, **BeenVerified** across PeopleLooker/NeighborWho/NumberGuru, **InfoTracer**, **Whitepages/411**, **LexisNexis**, and **Acxiom**). When you select a broker in a shared family, `vcdpa-drop` lists its siblings and pre-checks **`Also mark N shared-form sibling(s) Sent`** in the Web Portal Helper (and companion extension) so one submission logs all covered brands at once. Uncheck it anytime to submit individually.
+- **Fulfilled vs. Suppressed:** **Fulfilled (`data deleted`)** means the broker deleted your record (`§ 59.1-577(A)(3)`). **Suppressed (`hidden / opted out`)** means the broker kept a minimal suppression-list record and hid/opted out your public profile (`§ 59.1-577(A)(3)` third-party pathway / `§ 59.1-577(A)(5)`). Both mark the broker as resolved.
+
 ## Companion Browser Extension
 
 For faster portal opt-outs with automatic `localStorage` sync, a per-tab Side Panel, and strict-aware autofill, see **[`extension/README.md`](./extension/README.md)** ([Privacy Policy](./extension/PRIVACY.md)).
