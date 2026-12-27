@@ -132,6 +132,7 @@ jobs:
 
       - name: Upload and publish store package to Chrome Web Store
         env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
           CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
           CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
         run: node scripts/publish-cws.mjs
