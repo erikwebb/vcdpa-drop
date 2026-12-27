@@ -63,10 +63,11 @@ async function getAccessToken(serviceAccount) {
 }
 
 async function main() {
+  const publisherId = (process.env.CWS_PUBLISHER_ID || "").trim();
   const extensionId = (process.env.CWS_EXTENSION_ID || "").trim();
   const rawKey = (process.env.CWS_SERVICE_ACCOUNT_KEY || "").trim();
-  if (!extensionId || !rawKey) {
-    throw new Error("Missing CWS_EXTENSION_ID or CWS_SERVICE_ACCOUNT_KEY environment variables.");
+  if (!publisherId || !extensionId || !rawKey) {
+    throw new Error("Missing CWS_PUBLISHER_ID, CWS_EXTENSION_ID, or CWS_SERVICE_ACCOUNT_KEY environment variables.");
   }
 
   let serviceAccount;
@@ -86,11 +87,11 @@ async function main() {
   const accessToken = await getAccessToken(serviceAccount);
   const commonHeaders = {
     Authorization: `Bearer ${accessToken}`,
-    "x-goog-api-version": "2",
   };
+  const itemName = `publishers/${publisherId}/items/${extensionId}`;
 
-  const uploadRes = await fetch(`https://www.googleapis.com/upload/chromewebstore/v1.1/items/${extensionId}`, {
-    method: "PUT",
+  const uploadRes = await fetch(`https://chromewebstore.googleapis.com/upload/v2/${itemName}:upload`, {
+    method: "POST",
     headers: {
       ...commonHeaders,
       "Content-Type": "application/zip",
@@ -98,24 +99,23 @@ async function main() {
     body: zipBytes,
   });
   const uploadJson = await uploadRes.json();
-  if (!uploadRes.ok || uploadJson.uploadState === "FAILURE") {
+  if (!uploadRes.ok || uploadJson.uploadState === "FAILED" || uploadJson.uploadState === "FAILURE") {
     throw new Error(`Chrome Web Store upload failed (${uploadRes.status}): ${JSON.stringify(uploadJson)}`);
   }
-  console.log(`Upload state: ${uploadJson.uploadState}`);
+  console.log(`Upload state: ${uploadJson.uploadState} (crxVersion: ${uploadJson.crxVersion || "pending"})`);
 
   const publishRes = await fetch(
-    `https://www.googleapis.com/chromewebstore/v1.1/items/${extensionId}/publish`,
+    `https://chromewebstore.googleapis.com/v2/${itemName}:publish`,
     {
       method: "POST",
       headers: commonHeaders,
     }
   );
   const publishJson = await publishRes.json();
-  const statuses = Array.isArray(publishJson.status) ? publishJson.status : [];
-  if (!publishRes.ok || (!statuses.includes("OK") && !statuses.includes("ITEM_PENDING_REVIEW"))) {
+  if (!publishRes.ok) {
     throw new Error(`Chrome Web Store publish failed (${publishRes.status}): ${JSON.stringify(publishJson)}`);
   }
-  console.log(`Publish status: ${statuses.join(", ")} (${(publishJson.statusDetail || []).join("; ")})`);
+  console.log(`Publish state: ${publishJson.state || JSON.stringify(publishJson)}`);
 }
 
 main().catch((err) => {
