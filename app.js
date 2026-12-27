@@ -1784,14 +1784,92 @@
 
     const sibMatches = getSiblingMatches(b);
     if (sibMatches.length) {
+      const fam = getBrokerFamilyGroup(b);
+      const famLabel = fam ? fam.label : "Shared opt-out family";
       const previewNames = sibMatches.slice(0, 4).map((m) => m.broker.name).join(", ");
       const extra = sibMatches.length > 4 ? ` (+${sibMatches.length - 4} more)` : "";
       const hasHigh = sibMatches.some((m) => m.confidence === "high");
       const confTag = hasHigh ? "High confidence" : "Medium confidence — verify";
       box.appendChild(el("div", {
         class: "child-links",
-        text: `Shared opt-out family (${sibMatches.length}, ${confTag}): ${previewNames}${extra}`,
+        text: `${famLabel} (${sibMatches.length} sibling(s), ${confTag}): ${previewNames}${extra}`,
       }));
+
+      const trackedSibs = sibMatches
+        .map((m) => ({ match: m, req: getLatestRequestForBroker(m.broker.slug) }))
+        .filter((x) => Boolean(x.req));
+      if (trackedSibs.length) {
+        const sibSummary = trackedSibs
+          .slice(0, 3)
+          .map((x) => `${x.match.broker.name} (${x.req.status.replace(/_/g, " ")})`)
+          .join(", ");
+        const sibExtra = trackedSibs.length > 3 ? ` (+${trackedSibs.length - 3} more)` : "";
+        const callout = el("div", { class: "family-status-callout" }, [
+          el("div", {}, [
+            el("strong", { text: `${b.name} is part of ${famLabel}. ` }),
+            el("span", { text: `You already have ${trackedSibs.length} tracked request(s) in this group: ${sibSummary}${sibExtra}.` }),
+          ]),
+        ]);
+        const actions = el("div", { class: "family-status-actions" });
+        if (!trackedReq) {
+          const lead = trackedSibs[0];
+          const targetStatus = lead.req.status === "draft" ? "sent" : lead.req.status;
+          actions.appendChild(el("button", {
+            type: "button",
+            class: "btn btn-outline btn-xs",
+            text: `Sync "${targetStatus.replace(/_/g, " ")}" from ${lead.match.broker.name}`,
+            onclick: () => {
+              const now = new Date().toISOString();
+              const senderEmail = buildSenderEmail(state.profile, b);
+              const rendered = renderInitialNotice(state.profile, b, state.requestType, senderEmail);
+              const syncedReq = {
+                id: nextRequestId(),
+                broker_slug: b.slug,
+                broker_name: b.name,
+                broker_snapshot: { ...b },
+                request_type: state.requestType,
+                status: "draft",
+                channel: lead.req.channel || "web_form",
+                portal_submission_ref: lead.req.portal_submission_ref || "",
+                sender_email: senderEmail,
+                recipient: b.privacy_email || "",
+                subject: rendered.subject,
+                body: rendered.body,
+                created_at: now,
+                sent_at: lead.req.sent_at || null,
+                due_date: lead.req.due_date || null,
+                extended: Boolean(lead.req.extended),
+                appeal_sent_at: lead.req.appeal_sent_at || null,
+                appeal_due_date: lead.req.appeal_due_date || null,
+                events: [{
+                  timestamp: now,
+                  event_type: "created",
+                  from_status: "",
+                  to_status: "draft",
+                  note: `Synced from ${famLabel} (${lead.match.broker.name})`,
+                }],
+              };
+              if (targetStatus !== "draft") {
+                applySingleTransition(syncedReq, targetStatus, `Synced from ${famLabel} (${lead.match.broker.name})`);
+              }
+              state.requests.unshift(syncedReq);
+              persistRequests();
+              renderBrokerSelector();
+              updateLivePreview();
+              renderTracker();
+              showToast(`Synced ${b.name} as ${targetStatus.replace(/_/g, " ")} from ${lead.match.broker.name}.`);
+            },
+          }));
+        }
+        actions.appendChild(el("button", {
+          type: "button",
+          class: "link-btn",
+          text: "View Group in Tracker →",
+          onclick: () => switchView("tracker"),
+        }));
+        callout.appendChild(actions);
+        box.appendChild(callout);
+      }
     }
 
     renderTriagePanel(b);
@@ -2692,13 +2770,13 @@
     syncTrackerBulkBar(rows);
     if (!rows.length) {
       tbody.appendChild(el("tr", {}, [
-        el("td", { colspan: 8, class: "muted-xs", text: "No tracked requests yet. Generate a notice and click \"Save to Tracker\"." }),
+        el("td", { colspan: 7, class: "muted-xs", text: "No tracked requests yet. Generate a notice and click \"Save to Tracker\"." }),
       ]));
       updateCommunityStatsPreview();
       return;
     }
 
-    const renderRow = (r, isChild = false) => {
+    const renderRow = (r, isChild = false, isLastChild = false) => {
       const overdue = isRequestOverdue(r);
       const isSelected = state.trackerSelected.has(r.id);
       const cb = el("input", {
@@ -2712,8 +2790,14 @@
         },
       });
       cb.checked = isSelected;
+      const rowCls = [
+        "selectable-row",
+        isSelected ? "row-selected" : "",
+        isChild ? "family-child-row" : "",
+        isLastChild ? "family-child-last" : "",
+      ].filter(Boolean).join(" ");
       const tr = el("tr", {
-        class: `selectable-row${isSelected ? " row-selected" : ""}`,
+        class: rowCls,
         onclick: (e) => {
           if (e.target.closest("button, a, input, label")) return;
           cb.checked = !cb.checked;
@@ -2724,10 +2808,9 @@
         },
       }, [
         el("td", { class: "col-check" }, [cb]),
-        el("td", { text: r.id }),
         el("td", { style: isChild ? "padding-left:1.5rem;" : "" }, [
           el("strong", { text: r.broker_name }),
-          el("div", { class: "muted-xs", text: r.sender_email }),
+          el("div", { class: "muted-xs", text: [r.sender_email, r.portal_submission_ref ? `Ref: ${r.portal_submission_ref}` : ""].filter(Boolean).join(" • ") }),
         ]),
         el("td", { text: r.request_type.replace(/_/g, " ") }),
         el("td", {}, [el("span", { class: computeStatusBadgeClass(r.status, overdue), text: r.status.replace(/_/g, " ") })]),
@@ -2761,6 +2844,11 @@
         const fam = getBrokerFamilyGroup(b);
         const grp = fam ? groups.get(fam.key) : null;
         if (grp && grp.rows.length > 1) {
+          if (tbody.children.length > 0) {
+            tbody.appendChild(el("tr", { class: "family-group-spacer", "aria-hidden": "true" }, [
+              el("td", { colspan: 7 }),
+            ]));
+          }
           const isCollapsed = state.collapsedFamilies.has(grp.key);
           const allSelected = grp.rows.every((gr) => state.trackerSelected.has(gr.id));
           const gcb = el("input", {
@@ -2786,20 +2874,78 @@
               renderTracker();
             },
           });
-          const statusSummary = Array.from(
-            grp.rows.reduce((m, gr) => m.set(gr.status, (m.get(gr.status) || 0) + 1), new Map()).entries()
-          ).map(([st, cnt]) => `${cnt} ${st.replace(/_/g, " ")}`).join(" • ");
+          const statusCounts = grp.rows.reduce((m, gr) => m.set(gr.status, (m.get(gr.status) || 0) + 1), new Map());
+          const statusSummary = Array.from(statusCounts.entries())
+            .map(([st, cnt]) => `${cnt} ${st.replace(/_/g, " ")}`)
+            .join(" • ");
+          const hasMixedStatuses = statusCounts.size > 1;
+
+          const leftSide = el("div", { class: "family-group-left" }, [
+            toggleBtn,
+            el("strong", { text: `${grp.label} (${grp.rows.length} requests)` }),
+            hasMixedStatuses ? el("span", { class: "badge badge-amber", text: "Mixed statuses" }) : null,
+            el("span", { class: "muted-xs", text: statusSummary }),
+          ]);
+
+          const rowChildren = [leftSide];
+          if (hasMixedStatuses) {
+            const syncStatuses = Array.from(new Set([
+              ...grp.rows.map((gr) => gr.status),
+              "sent",
+              "fulfilled",
+              "suppressed",
+              "not_found",
+              "extended_45d",
+            ]));
+            const syncSel = el("select", {
+              class: "family-sync-select",
+              "aria-label": `Set status across ${grp.label}`,
+              onclick: (e) => e.stopPropagation(),
+            }, syncStatuses.map((st) => el("option", {
+              value: st,
+              text: st === "fulfilled"
+                ? "fulfilled (data deleted)"
+                : st === "suppressed"
+                  ? "suppressed (hidden / opted out)"
+                  : st.replace(/_/g, " "),
+            })));
+            const syncBtn = el("button", {
+              type: "button",
+              class: "btn btn-outline btn-xs",
+              text: "Set Group Status",
+              onclick: (e) => {
+                e.stopPropagation();
+                const target = syncSel.value;
+                let updated = 0;
+                let skipped = 0;
+                for (const gr of grp.rows) {
+                  if (gr.status === target) continue;
+                  const res = applySingleTransition(gr, target, `Synced across ${grp.label} group`);
+                  if (res.ok) updated += 1;
+                  else skipped += 1;
+                }
+                if (updated) {
+                  persistRequests();
+                  renderBrokerSelector();
+                  updateLivePreview();
+                  renderTracker();
+                }
+                const skipMsg = skipped ? ` (${skipped} skipped)` : "";
+                showToast(`Synced ${updated} request(s) in ${grp.label} to ${target.replace(/_/g, " ")}${skipMsg}.`, updated === 0 && skipped > 0);
+              },
+            });
+            rowChildren.push(el("div", { class: "family-group-sync" }, [syncSel, syncBtn]));
+          }
+
           tbody.appendChild(el("tr", { class: "family-group-row" }, [
             el("td", { class: "col-check" }, [gcb]),
-            el("td", { colspan: 7 }, [
-              toggleBtn,
-              el("strong", { text: `${grp.label} (${grp.rows.length} requests)` }),
-              el("span", { class: "muted-xs", style: "margin-left:0.5rem;", text: statusSummary }),
+            el("td", { colspan: 6 }, [
+              el("div", { class: "family-group-bar" }, rowChildren),
             ]),
           ]));
-          grp.rows.forEach((gr) => {
+          grp.rows.forEach((gr, idx) => {
             renderedIds.add(gr.id);
-            if (!isCollapsed) renderRow(gr, true);
+            if (!isCollapsed) renderRow(gr, true, idx === grp.rows.length - 1);
           });
         } else {
           renderedIds.add(r.id);
