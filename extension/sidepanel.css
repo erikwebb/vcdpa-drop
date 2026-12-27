@@ -93,9 +93,22 @@ body {
 }
 
 .badge-ok { background: var(--emerald-soft); color: var(--emerald); }
+.badge-off { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
 .badge-blue { background: var(--blue-soft); color: var(--blue-dark); border: 1px solid #bfdbfe; }
 .badge-red { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 .badge-warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+
+.badge-toggle {
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.badge-toggle:hover {
+  filter: brightness(0.96);
+}
 
 .req-status-banner {
   display: flex;

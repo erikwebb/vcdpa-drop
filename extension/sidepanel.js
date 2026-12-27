@@ -477,7 +477,13 @@
     renderBrokerSelect(state.selectedSlug);
     const broker = state.brokers.find((b) => b.slug === state.selectedSlug) || state.brokers[0];
     const resolved = resolveIncludedFields(broker);
-    $("strict-badge").textContent = resolved.strict ? "Strict ON" : "Strict OFF";
+    const strictBadge = $("strict-badge");
+    strictBadge.textContent = resolved.strict ? "Strict ON" : "Strict OFF";
+    strictBadge.className = `badge ${resolved.strict ? "badge-ok" : "badge-off"} badge-toggle`;
+    strictBadge.setAttribute("aria-pressed", String(resolved.strict));
+    strictBadge.title = resolved.strict
+      ? "Strict Mode ON: hides unconfirmed optional PII (street address, phone, DOB, record emails) unless this broker is Confirmed with that field tagged. Click to toggle."
+      : "Strict Mode OFF: includes all filled optional PII (street address, phone, DOB, record emails) even if not tagged as exposed. Click to toggle.";
     $("broker-name").textContent = broker.name;
 
     const isMatchedSelected = Boolean(match.broker && match.broker.slug === broker.slug);
@@ -1007,6 +1013,17 @@
 
   $("hide-panel-btn")?.addEventListener("click", () => {
     window.close();
+  });
+
+  $("strict-badge")?.addEventListener("click", async () => {
+    const nextStrict = state.profile.strict_optional_fields === false;
+    state.profile.strict_optional_fields = nextStrict;
+    await chrome.runtime.sendMessage({
+      type: "queue_op",
+      op: { type: "set_strict_mode", strict: nextStrict },
+    });
+    await loadFromStorage();
+    await render(true);
   });
 
   $("open-webapp-btn")?.addEventListener("click", async (e) => {

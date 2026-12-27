@@ -73,6 +73,19 @@ test.describe("Virginia VCDPA Deletion & Opt-Out Companion MV3 Extension E2E", (
       await expect(panelPage.locator("#req-status-pill")).toHaveText("fulfilled");
       await expect(appPage.locator("#selected-broker-card .broker-tracker-status")).toContainText("fulfilled");
 
+      // 4b. Strict ON/OFF badge shows tooltip and toggles strict_optional_fields live
+      const strictBadge = panelPage.locator("#strict-badge");
+      await expect(strictBadge).toHaveText("Strict ON");
+      await expect(strictBadge).toHaveAttribute("aria-pressed", "true");
+      await expect(strictBadge).toHaveAttribute("title", /hides unconfirmed optional PII/i);
+      await strictBadge.click();
+      await expect(strictBadge).toHaveText("Strict OFF");
+      await expect(strictBadge).toHaveAttribute("aria-pressed", "false");
+      await expect(appPage.locator("#strict-optional-fields")).not.toBeChecked();
+      await strictBadge.click();
+      await expect(strictBadge).toHaveText("Strict ON");
+      await expect(appPage.locator("#strict-optional-fields")).toBeChecked();
+
       // 5. Reset App in vcdpa-drop clears extension storage automatically
       await appPage.click("#topbar-reset-app-btn");
       await appPage.click("#reset-select-all-btn");

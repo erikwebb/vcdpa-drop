@@ -4729,6 +4729,11 @@
     if (Array.isArray(storedRequests)) {
       state.requests = storedRequests;
     }
+    const storedProfile = safeJsonParse(localStorage.getItem(STORAGE_KEYS.profile), null);
+    if (storedProfile && typeof storedProfile === "object" && !Array.isArray(storedProfile)) {
+      state.profile = { ...state.profile, ...storedProfile };
+      populateProfileInputs();
+    }
     updateTrackerBadge();
     renderBrokerSelector();
     renderTracker();
