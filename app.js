@@ -2686,7 +2686,27 @@
     });
 
     const filter = $("tracker-status-filter").value;
-    const rows = filter ? state.requests.filter((r) => r.status === filter) : state.requests;
+    let rows = filter ? state.requests.filter((r) => r.status === filter) : [...state.requests];
+    const sortKey = state.trackerSort?.key || "";
+    const sortDir = state.trackerSort?.dir === "desc" ? -1 : 1;
+    if (sortKey) {
+      const getSortVal = (r) => {
+        if (sortKey === "broker") return (r.broker_name || "").toLowerCase();
+        if (sortKey === "type") return (r.request_type || "").toLowerCase();
+        if (sortKey === "status") return (r.status || "").toLowerCase();
+        if (sortKey === "channel") return (r.channel || "").toLowerCase();
+        if (sortKey === "deadline") return r.status === "appealed" ? (r.appeal_due_date || "9999-99-99") : (r.due_date || "9999-99-99");
+        return "";
+      };
+      rows.sort((a, b) => getSortVal(a).localeCompare(getSortVal(b), undefined, { numeric: true }) * sortDir);
+    }
+    document.querySelectorAll(".sort-th-btn").forEach((btn) => {
+      const active = btn.dataset.sort === sortKey;
+      const ind = btn.querySelector(".sort-ind");
+      if (ind) ind.textContent = active ? (sortDir === 1 ? "▲" : "▼") : "⇅";
+      const th = btn.closest("th");
+      if (th) th.setAttribute("aria-sort", active ? (sortDir === 1 ? "ascending" : "descending") : "none");
+    });
     const tbody = $("tracker-tbody");
     tbody.innerHTML = "";
     syncTrackerBulkBar(rows);
@@ -2993,6 +3013,16 @@
     });
     $("view-generator").classList.toggle("hidden", view !== "generator");
     $("view-tracker").classList.toggle("hidden", view !== "tracker");
+    const targetUrl = view === "tracker"
+      ? `${window.location.pathname}${window.location.search}#tracker`
+      : `${window.location.pathname}${window.location.search}`;
+    if (window.location.hash !== (view === "tracker" ? "#tracker" : "")) {
+      try {
+        history.replaceState(null, "", targetUrl);
+      } catch {
+        /* ignore */
+      }
+    }
     if (view === "tracker") renderTracker();
   }
 
@@ -3539,6 +3569,17 @@
 
     $("tracker-status-filter").addEventListener("change", renderTracker);
     $("tracker-group-families")?.addEventListener("change", renderTracker);
+    document.querySelectorAll(".sort-th-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.sort;
+        if (!key) return;
+        const cur = state.trackerSort || { key: "", dir: "asc" };
+        if (cur.key !== key) state.trackerSort = { key, dir: "asc" };
+        else if (cur.dir === "asc") state.trackerSort = { key, dir: "desc" };
+        else state.trackerSort = { key: "", dir: "asc" };
+        renderTracker();
+      });
+    });
 
     $("community-include-overdue-brokers").addEventListener("change", updateCommunityStatsPreview);
     $("copy-community-stats-btn").addEventListener("click", () => {
@@ -4222,6 +4263,13 @@
     renderBrokerSelector();
     renderTracker();
     updateLivePreview();
+  });
+
+  if (window.location.hash === "#tracker") {
+    switchView("tracker");
+  }
+  window.addEventListener("hashchange", () => {
+    switchView(window.location.hash === "#tracker" ? "tracker" : "generator");
   });
 
   if (!hasSeenTour() && !window.matchMedia("(max-width: 768px)").matches) {
