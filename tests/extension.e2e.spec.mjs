@@ -95,9 +95,13 @@ test.describe("Virginia VCDPA Deletion & Opt-Out Companion MV3 Extension E2E", (
         localStorage.setItem("vcdpa_drop_requests_v1", JSON.stringify(reqs));
         window.dispatchEvent(new Event("storage"));
       });
+      await expect(panelPage.locator("#attention-banner")).toBeVisible();
+      await expect(panelPage.locator("#attention-title")).toHaveText("2 brokers need attention");
+      await expect(panelPage.locator("#attention-detail")).toContainText("1 due/overdue");
+      await expect(panelPage.locator("#attention-detail")).toContainText("1 90-day re-check");
       await expect(panelPage.locator('#ext-filter-chips .fchip[data-filter="attention"]')).toBeVisible();
       await expect(panelPage.locator("#fcount-attention")).toHaveText("(2)");
-      await panelPage.click('#ext-filter-chips .fchip[data-filter="attention"]');
+      await panelPage.click("#attention-review-btn");
       await expect(panelPage.locator("#broker-select option")).toHaveCount(2);
       const badgeText = await sw.evaluate(() => chrome.action.getBadgeText({}));
       expect(badgeText).toBe("2");

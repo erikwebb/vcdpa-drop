@@ -422,7 +422,14 @@
 
   function renderFilterCounts() {
     const confirmedCount = state.brokers.filter((b) => (state.exposures[b.slug]?.status || "unreviewed") === "confirmed").length;
-    const attentionCount = state.brokers.filter((b) => Boolean(getAttentionReason(b.slug))).length;
+    let dueCount = 0;
+    let recheckCount = 0;
+    for (const b of state.brokers) {
+      const reason = getAttentionReason(b.slug);
+      if (reason === "due") dueCount += 1;
+      else if (reason === "recheck") recheckCount += 1;
+    }
+    const attentionCount = dueCount + recheckCount;
     const notStartedCount = state.brokers.filter((b) => !isTracked(b.slug)).length;
     if (state.activeFilter === "attention" && attentionCount === 0) {
       state.activeFilter = confirmedCount > 0 ? "confirmed" : "all";
@@ -433,6 +440,18 @@
     $("fcount-all").textContent = `(${state.brokers.length})`;
     const attentionBtn = document.querySelector('#ext-filter-chips .fchip[data-filter="attention"]');
     if (attentionBtn) attentionBtn.classList.toggle("hidden", attentionCount === 0);
+    const attentionBanner = $("attention-banner");
+    if (attentionBanner) {
+      attentionBanner.classList.toggle("hidden", attentionCount === 0);
+      attentionBanner.classList.toggle("is-recheck-only", attentionCount > 0 && dueCount === 0);
+      if (attentionCount > 0) {
+        $("attention-title").textContent = `${attentionCount} ${attentionCount === 1 ? "broker needs" : "brokers need"} attention`;
+        const parts = [];
+        if (dueCount > 0) parts.push(`${dueCount} due/overdue`);
+        if (recheckCount > 0) parts.push(`${recheckCount} 90-day re-check`);
+        $("attention-detail").textContent = parts.join(" · ");
+      }
+    }
     document.querySelectorAll("#ext-filter-chips .fchip").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.filter === state.activeFilter);
     });
@@ -1000,6 +1019,11 @@
       state.activeFilter = btn.dataset.filter || "all";
       render(true);
     });
+  });
+
+  $("attention-review-btn").addEventListener("click", () => {
+    state.activeFilter = "attention";
+    render(true);
   });
 
   $("broker-search").addEventListener("input", (e) => {
