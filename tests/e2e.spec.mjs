@@ -705,7 +705,12 @@ test.describe("vcdpa-drop E2E", () => {
     await expect(page.locator("#request-modal")).toContainText("Submitted via web portal (ref: Ticket #DBG-991)");
     await page.click("#modal-close-btn");
 
-    // Reloading selects the first alphabetical broker in Not Started (and keeps groups sorted A-Z)
+    // Reloading on #tracker stays on Tracked Requests
+    await page.reload();
+    await expect(page.locator("#view-tracker")).toBeVisible();
+    await page.click('.mode-tab[data-view="generator"]');
+
+    // Reloading on Generator selects the first alphabetical broker in Not Started (and keeps groups sorted A-Z)
     await page.reload();
     await expect(page.locator('#intake-chips .chip[data-filter="all"]')).toHaveClass(/active/);
     await expect(page.locator("#broker-select")).toHaveValue("acme-people-example");
