@@ -14,6 +14,12 @@
     </div>
     <div class="header-actions">
       <button id="strict-badge" class="badge badge-ok badge-toggle" type="button" aria-pressed="true" title="Strict Mode ON: hides unconfirmed optional PII (street address, phone, DOB, record emails) unless this broker is Confirmed with that field tagged. Click to toggle.">Strict ON</button>
+      <span id="strict-help-wrap" class="tooltip-wrap" tabindex="0" role="img" aria-label="About Strict Mode">
+        <span class="help-dot">?</span>
+        <span id="strict-tooltip" class="tooltip-bubble" role="tooltip">
+          <strong>Strict Mode</strong> hides unconfirmed optional PII (street address, phone, DOB, record emails) unless this broker is marked <strong>Confirmed</strong> with that field tagged. Click <strong>Strict ON/OFF</strong> to toggle.
+        </span>
+      </span>
       <button id="hide-panel-btn" class="btn btn-outline btn-xs" type="button" title="Hide side panel">Hide</button>
     </div>
   </header>

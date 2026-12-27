@@ -73,8 +73,12 @@ test.describe("Virginia VCDPA Deletion & Opt-Out Companion MV3 Extension E2E", (
       await expect(panelPage.locator("#req-status-pill")).toHaveText("fulfilled");
       await expect(appPage.locator("#selected-broker-card .broker-tracker-status")).toContainText("fulfilled");
 
-      // 4b. Strict ON/OFF badge shows tooltip and toggles strict_optional_fields live
+      // 4b. Strict ON/OFF badge shows visible tooltip on hover and toggles strict_optional_fields live
       const strictBadge = panelPage.locator("#strict-badge");
+      await expect(panelPage.locator("#strict-tooltip")).toBeHidden();
+      await panelPage.locator("#strict-help-wrap").hover();
+      await expect(panelPage.locator("#strict-tooltip")).toBeVisible();
+      await expect(panelPage.locator("#strict-tooltip")).toContainText("hides unconfirmed optional PII");
       await expect(strictBadge).toHaveText("Strict ON");
       await expect(strictBadge).toHaveAttribute("aria-pressed", "true");
       await expect(strictBadge).toHaveAttribute("title", /hides unconfirmed optional PII/i);
