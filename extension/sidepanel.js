@@ -1009,6 +1009,25 @@
     window.close();
   });
 
+  $("open-webapp-btn")?.addEventListener("click", async (e) => {
+    e.preventDefault();
+    try {
+      const existing = await chrome.tabs.query({
+        url: ["https://www.erikwebb.net/vcdpa-drop/*", "http://127.0.0.1/*", "http://localhost/*"],
+      });
+      if (existing.length && existing[0]?.id) {
+        await chrome.tabs.update(existing[0].id, { active: true });
+        if (existing[0].windowId) {
+          await chrome.windows.update(existing[0].windowId, { focused: true }).catch(() => {});
+        }
+        return;
+      }
+      await chrome.tabs.create({ url: "https://www.erikwebb.net/vcdpa-drop/" });
+    } catch {
+      window.open("https://www.erikwebb.net/vcdpa-drop/", "_blank", "noopener,noreferrer");
+    }
+  });
+
   $("copy-subject-btn").addEventListener("click", async () => {
     const broker = state.brokers.find((b) => b.slug === state.selectedSlug);
     if (!broker) return;
