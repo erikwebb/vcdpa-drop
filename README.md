@@ -88,6 +88,10 @@ To test registry imports, drag and drop any synthetic sample from [`fixtures/`](
 
 Because `vcdpa-drop` consists solely of static root files (`index.html`, `styles.css`, `app.js`) with relative asset paths, you can deploy directly from the repository root via **GitHub Pages** with zero build pipeline.
 
+## Companion Browser Extension
+
+For faster portal opt-outs with automatic `localStorage` sync, a per-tab Side Panel, and strict-aware autofill, see **[`extension/README.md`](./extension/README.md)** ([Privacy Policy](./extension/PRIVACY.md)).
+
 ---
 
 ## Testing
