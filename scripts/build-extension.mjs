@@ -10,8 +10,8 @@ const DIST_DIR = path.join(ROOT, "dist");
 const isStore = process.argv.includes("--store");
 
 const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, "manifest.json"), "utf8"));
-if (manifest.manifest_version !== 3 || !manifest.version) {
-  throw new Error("Invalid extension/manifest.json: expected manifest_version 3 and version.");
+if (manifest.manifest_version !== 3 || !/^\d+(\.\d+){0,3}$/.test(String(manifest.version || ""))) {
+  throw new Error("Invalid extension/manifest.json: expected manifest_version 3 and numeric version (e.g. 0.1.1).");
 }
 if (!manifest.description || manifest.description.length > 132) {
   throw new Error(
@@ -23,40 +23,49 @@ for (const jsRel of ["background.js", "content-bridge.js", "sidepanel.js"]) {
   execFileSync(process.execPath, ["--check", path.join(EXT_DIR, jsRel)], { stdio: "pipe" });
 }
 
+let shortHash = (process.env.GITHUB_SHA || "").slice(0, 7);
+if (!shortHash) {
+  try {
+    shortHash = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+  } catch {
+    shortHash = "local";
+  }
+}
+
 fs.mkdirSync(DIST_DIR, { recursive: true });
-const zipName = `vcdpa-drop-companion-v${manifest.version}${isStore ? "-store" : ""}.zip`;
+const zipName = `vcdpa-drop-companion-v${manifest.version}-${shortHash}${isStore ? "-store" : ""}.zip`;
 const zipPath = path.join(DIST_DIR, zipName);
 if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
 
-let sourceDir = EXT_DIR;
-let tempStage = "";
+const tempStage = fs.mkdtempSync(path.join(os.tmpdir(), "vcdpa-ext-stage-"));
 
 try {
-  if (isStore) {
-    tempStage = fs.mkdtempSync(path.join(os.tmpdir(), "vcdpa-ext-store-"));
-    fs.cpSync(EXT_DIR, tempStage, { recursive: true });
+  fs.cpSync(EXT_DIR, tempStage, { recursive: true });
 
+  const builtManifest = structuredClone(manifest);
+  builtManifest.version_name = `${manifest.version} (${shortHash})`;
+
+  if (isStore) {
     const isLocalOrigin = (p) => /^https?:\/\/(127\.0\.0\.1|localhost)\b/i.test(p);
-    const storeManifest = structuredClone(manifest);
-    if (Array.isArray(storeManifest.host_permissions)) {
-      storeManifest.host_permissions = storeManifest.host_permissions.filter((p) => !isLocalOrigin(p));
+    if (Array.isArray(builtManifest.host_permissions)) {
+      builtManifest.host_permissions = builtManifest.host_permissions.filter((p) => !isLocalOrigin(p));
     }
-    if (Array.isArray(storeManifest.content_scripts)) {
-      storeManifest.content_scripts = storeManifest.content_scripts.map((cs) => ({
+    if (Array.isArray(builtManifest.content_scripts)) {
+      builtManifest.content_scripts = builtManifest.content_scripts.map((cs) => ({
         ...cs,
         matches: Array.isArray(cs.matches) ? cs.matches.filter((m) => !isLocalOrigin(m)) : cs.matches,
       }));
     }
-    fs.writeFileSync(path.join(tempStage, "manifest.json"), `${JSON.stringify(storeManifest, null, 2)}\n`);
-    sourceDir = tempStage;
   }
 
+  fs.writeFileSync(path.join(tempStage, "manifest.json"), `${JSON.stringify(builtManifest, null, 2)}\n`);
+
   execFileSync("zip", ["-rq", zipPath, ".", "-x", "*.DS_Store", "docs/*", "*.md"], {
-    cwd: sourceDir,
+    cwd: tempStage,
     stdio: "inherit",
   });
 } finally {
-  if (tempStage) fs.rmSync(tempStage, { recursive: true, force: true });
+  fs.rmSync(tempStage, { recursive: true, force: true });
 }
 
 const sizeKb = (fs.statSync(zipPath).size / 1024).toFixed(1);
