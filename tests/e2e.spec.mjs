@@ -1101,4 +1101,29 @@ test.describe("vcdpa-drop E2E", () => {
     await page.click('button:has-text("Set Group Status")');
     await expect(page.locator("#tracker-tbody")).not.toContainText("Mixed statuses");
   });
+
+  test("auto-recommends Chrome Web Store extension on Chromium desktop and hides when dismissed or installed", async ({ page }) => {
+    await page.click("#tour-skip-btn");
+    const banner = page.locator("#cws-promo-banner");
+    await expect(banner).toBeVisible();
+    await expect(banner.locator('a[href*="fbcoehpanfdfhalkpiopkobnmnpkibgp"]')).toBeVisible();
+
+    // Hides automatically when extension content-bridge signals presence
+    await page.evaluate(() => {
+      document.documentElement.dataset.vcdpaDropExtension = "1";
+      window.dispatchEvent(new CustomEvent("vcdpa-drop:extension-ready"));
+    });
+    await expect(banner).toBeHidden();
+
+    // Dismiss persists across reload
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.vcdpaDropExtension;
+      window.dispatchEvent(new CustomEvent("vcdpa-drop:extension-ready"));
+    });
+    await expect(banner).toBeVisible();
+    await page.click("#dismiss-cws-banner-btn");
+    await expect(banner).toBeHidden();
+    await page.reload();
+    await expect(banner).toBeHidden();
+  });
 });

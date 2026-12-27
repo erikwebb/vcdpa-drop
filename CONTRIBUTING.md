@@ -25,3 +25,11 @@ Requires Node 18+ (zero `npm` packages needed):
 ```bash
 node --check app.js && node --test tests/*.test.mjs
 ```
+
+## Updating Docs Screenshots & Walkthrough
+
+Whenever UI changes affect the Generator, Tracker, Directory, or Imports views, regenerate `docs/screenshot-generator.png`, `docs/screenshot-tracker.png`, and `docs/walkthrough.gif` (requires Playwright Chrome and `ffmpeg`):
+
+```bash
+npm run docs:media
+```

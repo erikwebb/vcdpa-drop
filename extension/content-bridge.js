@@ -33,6 +33,12 @@
       localStorage.setItem("vcdpa_drop_exposures_v1", JSON.stringify(exposures));
       return true;
     }
+    if (op.type === "set_strict_mode") {
+      const profile = safeParse(localStorage.getItem("vcdpa_drop_profile_v1"), {});
+      profile.strict_optional_fields = op.strict !== false;
+      localStorage.setItem("vcdpa_drop_profile_v1", JSON.stringify(profile));
+      return true;
+    }
     if (op.type === "log_portal_sent" && op.request) {
       const requests = safeParse(localStorage.getItem("vcdpa_drop_requests_v1"), []);
       const maxId = requests.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0);
@@ -175,4 +181,7 @@
     }
     return false;
   });
+
+  document.documentElement.dataset.vcdpaDropExtension = "1";
+  window.dispatchEvent(new CustomEvent("vcdpa-drop:extension-ready"));
 })();

@@ -1,6 +1,8 @@
-# vcdpa-drop Companion (Manifest V3 Extension)
+# Virginia VCDPA Deletion & Opt-Out Companion (Manifest V3 Extension)
 
 Optional Chrome / Brave / Edge Manifest V3 companion extension for [`vcdpa-drop`](../README.md). Runs **100% locally** with zero servers, zero logins, and automatic bidirectional sync with your browser’s `vcdpa-drop` workspace.
+
+**[Install from the Chrome Web Store →](https://chromewebstore.google.com/detail/vcdpa-drop-companion/fbcoehpanfdfhalkpiopkobnmnpkibgp)**
 
 ## Screenshots
 
@@ -40,4 +42,4 @@ npm run test:ext
 - `content-bridge.js` runs **only** on `https://www.erikwebb.net/vcdpa-drop/*` (plus `127.0.0.1` / `localhost` in dev builds).
 - External broker portals use **`activeTab`** and per-domain **`optional_host_permissions`** prompted *only* when you click **Fill Visible Fields** or **Detect #** (never `<all_urls>`).
 - CAPTCHAs and final **Submit** buttons remain 100% human-driven.
-- Full policy: [PRIVACY.md](./PRIVACY.md).
+- Full policy: [PRIVACY.md](./PRIVACY.md) • Release notes: [CHANGELOG.md](./CHANGELOG.md).

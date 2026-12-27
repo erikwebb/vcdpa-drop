@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Virginia VCDPA Deletion & Opt-Out Companion",
   "short_name": "vcdpa-drop",
-  "version": "0.1.7",
+  "version": "0.1.9",
   "description": "Private side-panel helper for vcdpa-drop opt-out portals: automatic sync, strict autofill, Profile URL, and status tracking.",
   "permissions": [
     "storage",
@@ -27,7 +27,7 @@
     "default_path": "sidepanel.html"
   },
   "action": {
-    "default_title": "Open vcdpa-drop Companion",
+    "default_title": "Open Virginia VCDPA Deletion & Opt-Out Companion",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

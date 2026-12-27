@@ -9,6 +9,7 @@
     "test:ext": "playwright test tests/extension.e2e.spec.mjs",
     "build:ext": "node scripts/build-extension.mjs",
     "build:ext:store": "node scripts/build-extension.mjs --store",
+    "docs:media": "node scripts/capture-docs-media.mjs",
     "test:upstream": "node --test tests/upstream-registries.test.mjs",
     "test": "npm run test:unit && npm run test:e2e"
   },

@@ -10,6 +10,7 @@
     tourSeen: "vcdpa_drop_tour_seen_v1",
     overviewOpen: "vcdpa_drop_overview_open_v1",
     hb638Dismissed: "vcdpa_drop_hb638_dismissed_v1",
+    cwsDismissed: "vcdpa_drop_cws_dismissed_v1",
   };
 
   const LLM_CONVERSION_PROMPT = [
@@ -4510,8 +4511,10 @@
       safeRemove(STORAGE_KEYS.tourSeen);
       safeRemove(STORAGE_KEYS.overviewOpen);
       safeRemove(STORAGE_KEYS.hb638Dismissed);
+      safeRemove(STORAGE_KEYS.cwsDismissed);
       $("overview-banner").open = true;
       $("hb638-banner").classList.remove("hidden");
+      updateCwsBannerVisibility();
       cleared.push("preferences");
     }
 
@@ -4550,6 +4553,37 @@
   $("dismiss-hb638-banner-btn").addEventListener("click", () => {
     hb638Banner.classList.add("hidden");
     try { localStorage.setItem(STORAGE_KEYS.hb638Dismissed, "1"); } catch { /* ignore */ }
+  });
+
+  function isDesktopChromiumBrowser() {
+    const uaData = navigator.userAgentData;
+    if (uaData) {
+      if (uaData.mobile) return false;
+      if (Array.isArray(uaData.brands) && uaData.brands.some((b) => /Chrom(e|ium)|Edge|Brave|Opera/i.test(b.brand))) {
+        return true;
+      }
+    }
+    const ua = navigator.userAgent || "";
+    if (/Mobile|Android|iPhone|iPad|iPod|Firefox|FxiOS/i.test(ua)) return false;
+    return /Chrome|Chromium|Edg|Brave|OPR/i.test(ua);
+  }
+
+  function updateCwsBannerVisibility() {
+    const banner = $("cws-promo-banner");
+    if (!banner) return;
+    let dismissed = false;
+    try {
+      dismissed = localStorage.getItem(STORAGE_KEYS.cwsDismissed) === "1";
+    } catch { /* ignore */ }
+    const installed = document.documentElement.dataset.vcdpaDropExtension === "1";
+    banner.classList.toggle("hidden", dismissed || installed || !isDesktopChromiumBrowser());
+  }
+
+  updateCwsBannerVisibility();
+  window.addEventListener("vcdpa-drop:extension-ready", updateCwsBannerVisibility);
+  $("dismiss-cws-banner-btn").addEventListener("click", () => {
+    $("cws-promo-banner").classList.add("hidden");
+    try { localStorage.setItem(STORAGE_KEYS.cwsDismissed, "1"); } catch { /* ignore */ }
   });
 
   let hb638BodyEdited = false;
@@ -4743,6 +4777,11 @@
     const storedRequests = safeJsonParse(localStorage.getItem(STORAGE_KEYS.requests), null);
     if (Array.isArray(storedRequests)) {
       state.requests = storedRequests;
+    }
+    const storedProfile = safeJsonParse(localStorage.getItem(STORAGE_KEYS.profile), null);
+    if (storedProfile && typeof storedProfile === "object" && !Array.isArray(storedProfile)) {
+      state.profile = { ...state.profile, ...storedProfile };
+      populateProfileInputs();
     }
     updateTrackerBadge();
     renderBrokerSelector();

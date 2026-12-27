@@ -111,6 +111,10 @@ function applyOpToCachedStorage(data, op) {
       (r) => Number(r.id) !== Number(op.requestId)
     );
     next.vcdpa_drop_requests_v1 = requests;
+  } else if (op.type === "set_strict_mode") {
+    const profile = { ...(data.vcdpa_drop_profile_v1 || {}) };
+    profile.strict_optional_fields = op.strict !== false;
+    next.vcdpa_drop_profile_v1 = profile;
   }
   return next;
 }
@@ -121,6 +125,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const data = await chrome.storage.local.get([
         "vcdpa_drop_exposures_v1",
         "vcdpa_drop_requests_v1",
+        "vcdpa_drop_profile_v1",
         "pendingOps",
       ]);
       const updated = applyOpToCachedStorage(data, msg.op);
