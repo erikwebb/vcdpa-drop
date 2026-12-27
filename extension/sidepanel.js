@@ -888,38 +888,8 @@
     await openPortalUrlInTab(portalUrl, nextBroker.name);
   });
 
-  let panelWindowId = null;
-  let panelTabId = null;
-  chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => {
-    if (tab && !String(tab.url || "").startsWith("chrome-extension://")) {
-      panelWindowId = tab.windowId;
-      panelTabId = tab.id;
-    }
-  }).catch(() => {});
-
   chrome.storage.onChanged.addListener(() => { loadFromStorage(); });
-  chrome.tabs.onActivated.addListener(async (activeInfo) => {
-    if (
-      panelWindowId !== null &&
-      activeInfo.windowId === panelWindowId &&
-      panelTabId !== null &&
-      activeInfo.tabId !== panelTabId
-    ) {
-      try {
-        const tab = await chrome.tabs.get(activeInfo.tabId);
-        if (tab?.openerTabId === panelTabId) {
-          panelTabId = tab.id;
-          render();
-          return;
-        }
-      } catch {
-        /* ignore */
-      }
-      window.close();
-      return;
-    }
-    render();
-  });
+  chrome.tabs.onActivated.addListener(() => { render(); });
   chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
     if (tab?.active && (changeInfo.url || changeInfo.status === "complete")) {
       render();
