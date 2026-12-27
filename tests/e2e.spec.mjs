@@ -1082,6 +1082,14 @@ test.describe("vcdpa-drop E2E", () => {
     await page.click("#save-tracker-btn");
 
     await page.click('.mode-tab[data-view="tracker"]');
+    await expect(page.locator("#tracker-funnel")).toBeVisible();
+    await expect(page.locator("#funnel-legend")).toContainText("1 Active Clock");
+    await expect(page.locator("#tracker-tbody")).toContainText("Mixed statuses");
+
+    // Quick filter Due / Overdue pill shows 0 initially and restores on All
+    await page.click('#tracker-quick-chips [data-tfilter="due_overdue"]');
+    await expect(page.locator("#tracker-tbody")).toContainText("No tracked requests yet");
+    await page.click('#tracker-quick-chips [data-tfilter=""]');
     await expect(page.locator("#tracker-tbody")).toContainText("Mixed statuses");
 
     // Reloading root URL with tracked requests defaults to Tracked Requests

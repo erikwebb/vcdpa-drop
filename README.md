@@ -97,6 +97,7 @@ Because `vcdpa-drop` consists solely of static root files (`index.html`, `styles
 
 - **Shared Opt-Out Families (Sibling Cascade):** Many people-search sites belong to the same parent controller or use the exact same opt-out form (for example, **PeopleConnect** across Intelius/TruthFinder/InstantCheckmate/USSearch/ZabaSearch, **BeenVerified** across PeopleLooker/NeighborWho/NumberGuru, **InfoTracer**, **Whitepages/411**, **LexisNexis**, and **Acxiom**). When you select a broker in a shared family, `vcdpa-drop` lists its siblings and pre-checks **`Also mark N shared-form sibling(s) Sent`** in the Web Portal Helper (and companion extension) so one submission logs all covered brands at once. Uncheck it anytime to submit individually.
 - **Fulfilled vs. Suppressed:** **Fulfilled (`data deleted`)** means the broker deleted your record (`§ 59.1-577(A)(3)`). **Suppressed (`hidden / opted out`)** means the broker kept a minimal suppression-list record and hid/opted out your public profile (`§ 59.1-577(A)(3)` third-party pathway / `§ 59.1-577(A)(5)`). Both mark the broker as resolved.
+- **Removal Funnel & Quick Filters (`#tracker`):** **Tracked Requests** displays a segmented progress bar (**Fulfilled / Suppressed** vs. **Active Clock** vs. **Overdue / Denied / Appealed**) alongside 1-click **`Due / Overdue`** (within 7 days or past due), **`Due This Week`**, and **`Appeal / AG Ready`** filter pills.
 
 ## Companion Browser Extension
 
