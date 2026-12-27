@@ -4,6 +4,7 @@
 [![Nightly Upstream](https://github.com/erikwebb/vcdpa-drop/actions/workflows/nightly-upstream.yml/badge.svg)](https://github.com/erikwebb/vcdpa-drop/actions/workflows/nightly-upstream.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Live App](https://img.shields.io/badge/Live_App-erikwebb.net%2Fvcdpa--drop-2563eb.svg)](https://www.erikwebb.net/vcdpa-drop/)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Companion_Extension-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/vcdpa-drop-companion/fbcoehpanfdfhalkpiopkobnmnpkibgp)
 
 **A 100% client-side web application for Virginia Consumer Data Protection Act (VCDPA) deletion, opt-out, appeal, and Virginia Attorney General complaint packet workflows.**
 
@@ -99,7 +100,10 @@ Because `vcdpa-drop` consists solely of static root files (`index.html`, `styles
 
 ## Companion Browser Extension
 
-For faster portal opt-outs with automatic `localStorage` sync, a per-tab Side Panel, and strict-aware autofill, see **[`extension/README.md`](./extension/README.md)** ([Privacy Policy](./extension/PRIVACY.md)).
+For faster portal opt-outs with automatic `localStorage` sync, a per-tab Side Panel, and strict-aware autofill:
+
+- **[Install from the Chrome Web Store →](https://chromewebstore.google.com/detail/vcdpa-drop-companion/fbcoehpanfdfhalkpiopkobnmnpkibgp)** *(Chrome / Brave / Edge)*
+- **[`extension/README.md`](./extension/README.md)** · **[Privacy Policy](./extension/PRIVACY.md)**
 
 ---
 
