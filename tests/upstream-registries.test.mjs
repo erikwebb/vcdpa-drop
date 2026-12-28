@@ -131,7 +131,7 @@ test("real upstream data broker registries import cleanly in headless browser", 
       await page.waitForSelector("#generator-workspace:not(.hidden)", { timeout: 15_000 });
       await page.waitForFunction(() => document.querySelector("#tour-layer")?.classList.contains("hidden"));
 
-      await page.locator("#import-details summary").click();
+      await page.click('.mode-tab[data-view="imports"]');
       for (let i = 1; i < downloaded.length; i++) {
         await page.setInputFiles("#registry-file-input", {
           name: downloaded[i].filename,
